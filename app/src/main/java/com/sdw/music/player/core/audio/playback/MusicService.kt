@@ -8550,6 +8550,53 @@ private var xfadeBChorusMs = -1L
         }
     }
 
+    // [V9.21b] 通知节流 + 内容去重：交叉淡化期间 updateNotification() 会被 20+ 次触发
+    // （进度/状态变更），原逻辑每次都 startForeground+notify 重发前台通知，在部分 OEM
+    // ROM 上表现为状态栏瞬显/闪烁。改为：① 内容签名不变则跳过；② 真实 post 限频
+    // （NOTIF_MIN_INTERVAL_MS），突发变更合并到一次延迟 post，末态不丢。
+    private val NOTIF_MIN_INTERVAL_MS = 350L
+    private var lastNotifPostTime = 0L
+    private var lastNotifSig: String? = null
+    private var notifPending = false
+    private var pendingNotif: android.app.Notification? = null
+    private var pendingNotifSig: String? = null
+    private val notifFlushRunnable = Runnable { flushNotification() }
+
+    private fun flushNotification() {
+        val n = pendingNotif ?: return
+        val sig = pendingNotifSig ?: return
+        if (sig == lastNotifSig) { notifPending = false; return }
+        postNotificationNow(n, sig)
+    }
+
+    private fun postNotificationNow(notification: android.app.Notification, sig: String) {
+        if (isDestroyed) { notifPending = false; return }
+        val manager = getSystemService(NotificationManager::class.java)
+        if (fgDetached) {
+            // [fix18] 暂停 DETACH 态：只更新通知，不提前台计量（省电）
+            manager.notify(NOTIFICATION_ID, notification)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+            manager.notify(NOTIFICATION_ID, notification)
+        }
+        lastNotifPostTime = System.currentTimeMillis()
+        lastNotifSig = sig
+        notifPending = false
+    }
+
+    private fun scheduleNotification() {
+        val n = pendingNotif ?: return
+        val sig = pendingNotifSig ?: return
+        if (sig == lastNotifSig) { notifPending = false; return }
+        val elapsed = System.currentTimeMillis() - lastNotifPostTime
+        if (elapsed >= NOTIF_MIN_INTERVAL_MS) {
+            postNotificationNow(n, sig)
+        } else if (!notifPending) {
+            notifPending = true
+            handler.postDelayed(notifFlushRunnable, NOTIF_MIN_INTERVAL_MS - elapsed)
+        }
+    }
+
     private fun updateNotification() {
         try {
             val song = currentSong ?: return
@@ -8625,18 +8672,11 @@ val displayArtist = if (song.artist.isBlank() || SongRepository.isPlaceholderArt
 
         val notification = notificationBuilder.build()
 
-        if (fgDetached) {
-            // [fix18] 暂停 DETACH 态：只更新通知，不提前台计量（省电）
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.notify(NOTIFICATION_ID, notification)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-            //
-            // startForeground
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.notify(NOTIFICATION_ID, notification)
-        }
-        Log.d(TAG, "Notification updated: title=${song.title}, hasArt=${artBitmap != null}, isPlaying=$isPlaying, shuffleMode=$isShuffleMode, actions=${notification.actions?.size}, playerCommands=${player.availableCommands}")
+        // [V9.21b] 节流 + 去重：把实际 post 交给 scheduleNotification()，由最小间隔 +
+        // 内容签名合并突发更新，避免交叉淡化期间 20+ 次重发前台通知触发状态栏瞬显/闪烁。
+        pendingNotif = notification
+        pendingNotifSig = "${song.title}|${displayArtist}|${artBitmap != null}|$isPlaying|$isShuffleMode"
+        scheduleNotification()
         } catch (e: Exception) {
             Log.e(TAG, "updateNotification error (service may be dying): ${e.message}")
         }
@@ -8655,6 +8695,9 @@ val displayArtist = if (song.artist.isBlank() || SongRepository.isPlaceholderArt
         // [fix18] 清理退前台延迟任务
         detachFgRunnable?.let { handler.removeCallbacks(it) }
         detachFgRunnable = null
+        // [V9.21b] 取消可能 pending 的通知限频 flush
+        handler.removeCallbacks(notifFlushRunnable)
+        notifPending = false
 
         // 【v8.165 省电】清理后台监控线程与 prefs 监听
         try {

@@ -1,6 +1,20 @@
 # 更新日志 Changelog
 
-> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.24 / versionCode 940）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.25 / versionCode 941）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+
+## 9.25 (2026-11-24)
+
+> `versionName` 9.25 / `versionCode` 941。给长按歌曲弹出的菜单加背景模糊。
+
+### 大白话这次改了啥
+- **长按歌曲的菜单现在有毛玻璃背景**：以前长按歌曲弹出的"添加到歌单"菜单，背后主界面是清清楚楚的，只盖了一层半透明黑。现在弹出时背后的主界面会虚化成一团毛玻璃，菜单浮在上面，层次更清楚、也更好看。
+
+### 技术细节
+- 新增 `SheetBackgroundBlur`（SheetImmersiveStatusBar.kt）：ModalBottomSheet 是独立 Dialog 窗口，Compose 内容层糊不到窗口背后的主界面，改用 API 31+ 的 `Window.setBackgroundBlurRadius()` 做系统级真实模糊，复用现有 `findDialogWindow`
+- 模糊半径 24dp；退出时清零恢复；API<31 不设置、保持原 scrim 暗化兜底（保留系统 dim，blur 万一不生效也不退化成全透明）
+- `AddToPlaylistSheet` 内 `SheetImmersiveStatusBar()` 旁调用；主界面/专辑/歌手/封面/文件夹各页长按均走此组件，一处覆盖
+
+---
 
 ## 9.24 (2026-11-24)
 

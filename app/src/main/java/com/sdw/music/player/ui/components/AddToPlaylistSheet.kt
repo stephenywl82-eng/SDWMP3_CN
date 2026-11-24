@@ -79,6 +79,8 @@ fun AddToPlaylistSheet(
     ) {
         // [V8.117] 独立 Dialog 窗口需自行隐藏状态栏。
         SheetImmersiveStatusBar()
+        // 【V9.25】长按菜单弹出时把背后的主界面虚化成毛玻璃（API31+ 窗口级真实模糊）。
+        SheetBackgroundBlur(radiusDp = 24f)
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             // ── 歌曲信息 ──
             Row(

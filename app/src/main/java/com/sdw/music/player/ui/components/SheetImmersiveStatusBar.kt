@@ -163,6 +163,43 @@ fun ImmersiveSystemBars(hideNavigationBar: Boolean = false) {
     }
 }
 
+/**
+ * 【V9.25】给 ModalBottomSheet 的独立 Dialog 窗口开启「背景真实模糊」。
+ *
+ * ModalBottomSheet 是独立 Dialog 窗口，它盖住的主界面属于另一个窗口——在 Compose 内容里
+ * 画模糊只能糊自己，糊不到后面的主界面。正解是用 Android 12 (API 31) 的窗口级背景模糊：
+ * `Window.setBackgroundBlurRadius(px)`，系统会对该窗口「后面」的所有内容做真实高斯模糊，
+ * 弹窗浮在一层毛玻璃上，主界面依旧可见但被虚化。
+ *
+ * 长按歌曲弹出的 AddToPlaylistSheet 只加深色 scrim（纯黑 50%），主界面清晰可见、层次不分明，
+ * 用户要求把背景糊掉。这里拿与 SheetImmersiveStatusBar 相同的 Dialog window，设置模糊半径，
+ * 退出时清零恢复。低版本 (API<31) 无系统模糊能力，保持原 scrim 不变（无副作用）。
+ *
+ * @param radiusDp 模糊半径，24dp 左右足够看出毛玻璃又不至于糊成一团。
+ */
+@Composable
+fun SheetBackgroundBlur(radiusDp: Float = 24f) {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = findDialogWindow(view) ?: return@DisposableEffect onDispose {}
+        var applied = false
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            val px = (radiusDp * view.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+            runCatching {
+                // 系统对窗口「后面」的内容做真实高斯模糊。保留系统默认 dim + M3 自身 scrim，
+                // 即使个别机型 blur 不生效，背景也至少有暗化兜底，不会退化成全透明。
+                window.setBackgroundBlurRadius(px)
+                applied = true
+            }
+        }
+        onDispose {
+            if (applied && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                runCatching { window.setBackgroundBlurRadius(0) }
+            }
+        }
+    }
+}
+
 private fun findDialogWindow(view: View): Window? {
     var p: ViewParent? = view.parent
     while (p != null) {

@@ -29,8 +29,9 @@ android {
         applicationId = "com.sdw.music.player.cn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 939
-        versionName = "9.23"   // 【V9.23 设置页去杂乱】板块头三色轮换→统一 primary 主色；壁纸下卡片不透明度 0.52→0.92 消除背景透出干扰文字。全站 M3 Expressive 合规审计通过。
+        versionCode = 940
+        versionName = "9.24"   // 【V9.24 减少分类】音频输出分区 6 个碎板块头合并为 3 个：蓝牙输出/响度统一管理/自动增益 → 统一「音效增强」板块（消除标题与开关同名）。承 9.23：板块头统一 primary 主色 + 卡片不透明度 0.52→0.92。
+        // 【V9.23 设置页去杂乱】板块头三色轮换→统一 primary 主色；壁纸下卡片不透明度 0.52→0.92 消除背景透出干扰文字。全站 M3 Expressive 合规审计通过。
         // 【V9.22 reTONE 音质内核嫁接】重采样窗函数 Blackman→Kaiser(β=12.265,A=120dB)、抽头 33→85(对标 reTONE 86)，阻带 ~-74dB→~-120dB；历史缓冲 64→96 帧。移植自 reTONE 0.92.80 HiResPlayer$Resampler。新增 retone_src.c 高质量 SRC 模块（Kaiser 多相+半带）。
 
         ndk {

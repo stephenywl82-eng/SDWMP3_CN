@@ -1,6 +1,21 @@
 # 更新日志 Changelog
 
-> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.23 / versionCode 939）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.24 / versionCode 940）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+
+## 9.24 (2026-11-24)
+
+> `versionName` 9.24 / `versionCode` 940。接着 9.23 继续给设置页"减分类"。
+
+### 大白话这次改了啥
+- **分类砍掉一半的碎块**：以前"音频输出"里塞了 6 个小分类，其中"响度统一管理""自动增益"的标题条和它下面的开关名字一模一样（看着像重复贴了两遍），"蓝牙输出"下面又只有一个开关。现在把这三个合成一个"音效增强"分类，三张卡（蓝牙预补偿 / 响度 / AGC）还都在，只是不再各占一个标题条——音频输出从 6 个分类减到 3 个，页面短了一截。
+- 开关的功能和位置都没变，只是标题层级清爽了。
+
+### 技术细节
+- 合并 `settings_bt_output` / `settings_loudness_norm` / `settings_agc` 三个 `ExpressiveGroupHeader` 为单个 `settings_sound_enhance`（图标 GraphicEq，Secondary tone）
+- 三张 `SettingsCard` 保留、开关逻辑未改动；响度卡 tone 由 Primary 改 Secondary 以与所属板块一致
+- 新增字符串 `settings_sound_enhance`（en: Sound enhancement / zh: 音效增强），其余语言 fallback 英文
+
+---
 
 ## 9.23 (2026-11-24)
 

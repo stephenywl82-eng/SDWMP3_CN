@@ -506,6 +506,7 @@
     <string name="settings_bt_pre">BT Pre-Emphasis</string>
     <string name="settings_bt_pre_desc">Bluetooth A2DP pre-emphasis - boosts SBC/AAC high-frequency transients (LHDC/wired bypass automatically)</string>
     <string name="settings_bt_output">Bluetooth Output</string>
+    <string name="settings_sound_enhance">Sound enhancement</string>
     <string name="dts_on">DTS Surround</string>
     <string name="dts_off">DTS Surround · Off</string>
     <string name="settings_dac_soft_start">Anti-Pop Fade (Soft Start)</string>

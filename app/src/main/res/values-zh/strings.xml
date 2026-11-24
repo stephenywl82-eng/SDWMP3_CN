@@ -507,6 +507,7 @@
     <string name="settings_bt_pre">蓝牙预补偿</string>
     <string name="settings_bt_pre_desc">Bluetooth A2DP 预补偿 · SBC/AAC 高频瞬态增强（LHDC/有线自动旁路）</string>
     <string name="settings_bt_output">蓝牙输出</string>
+    <string name="settings_sound_enhance">音效增强</string>
     <string name="dts_on">DTS 环绕</string>
     <string name="dts_off">DTS 环绕 · 关</string>
     <string name="songlist_sort_by">排序</string>

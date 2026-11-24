@@ -1763,7 +1763,10 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                     }
                 }
 
-                item { ExpressiveGroupHeader(title = stringResource(R.string.settings_bt_output), icon = Icons.Default.Bluetooth, tone = SectionTone.Secondary) }
+                // 【V9.23 减少分类】原「蓝牙输出」「响度统一管理」「自动增益」三个板块各自只有
+                // 1~2 个开关，且响度/AGC 的标题和卡内开关同名（截图里重复刺眼）。合并为一个
+                // 「音效增强」板块头，下面三张卡依次是蓝牙预补偿 / 响度 / AGC，开关逻辑一行未动。
+                item { ExpressiveGroupHeader(title = stringResource(R.string.settings_sound_enhance), icon = Icons.Default.GraphicEq, tone = SectionTone.Secondary) }
                 item {
                     SettingsCard(tone = SectionTone.Secondary) {
                         SettingsPrefSwitch(
@@ -1777,7 +1780,6 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                     }
                 }
 
-                item { ExpressiveGroupHeader(title = stringResource(R.string.settings_loudness_norm), icon = Icons.Default.VolumeDown, tone = SectionTone.Primary) }
                 item {
                     val normCfg = remember(refreshTrigger) { LoudnessNormalizer.load(context) }
                     // 【V8.236】这一行原来只在 refreshTrigger 变化时重算：切歌、以及后台扫描
@@ -1806,7 +1808,7 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                             }.getOrNull()
                         }
                     }
-                    SettingsCard(tone = SectionTone.Primary) {
+                    SettingsCard(tone = SectionTone.Secondary) {
                         SettingsSwitchItem(
                             icon = Icons.Default.GraphicEq,
                             title = stringResource(R.string.settings_loudness_norm),
@@ -1883,7 +1885,6 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                     }
                 }
 
-                item { ExpressiveGroupHeader(title = stringResource(R.string.settings_agc), icon = Icons.Default.Hearing, tone = SectionTone.Secondary) }
                 item {
                     SettingsCard(tone = SectionTone.Secondary) {
                         SettingsPrefSwitch(

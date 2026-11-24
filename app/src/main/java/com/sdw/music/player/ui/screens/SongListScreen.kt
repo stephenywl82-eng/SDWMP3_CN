@@ -1161,6 +1161,7 @@ fun SongListScreen(
                                         onSongClick(song)
                                     },
                                     onLongClick = { longPressSong = song },
+                                    onMoreClick = { longPressSong = song },
                                     coverFlight = sharedCoverState?.rowFlightSongId == song.id,
                                     coverAnimating = coverAnimating,
                                     flat = true,
@@ -1432,6 +1433,7 @@ private fun TabletSongListContent(
                         accentColor = activeColor,
                         onClick = { onSongClick(song) },
                         onLongClick = { onLongClick(song) },
+                        onMoreClick = { onLongClick(song) },
                         flat = true,
                         modifier = itemMod
                     )
@@ -1709,6 +1711,8 @@ fun SongItem(
     accentColor: Color,
     onClick: (Int) -> Unit,
     onLongClick: (Int) -> Unit,
+    // 【V9.26】行尾三点菜单按钮：点击弹出与长按相同的操作面板（加入歌单/删除/Lyrico 编辑）。
+    onMoreClick: () -> Unit = {},
     // [V8.84] true only for the row the user tapped: it becomes the source end of the
     // shared-element flight, so the flight starts from the row itself (not the mini bar).
     coverFlight: Boolean = false,
@@ -1887,6 +1891,21 @@ fun SongItem(
                         .padding(horizontal = 4.dp, vertical = 1.dp)
                 )
             }
+        }
+
+        // 【V9.26】行尾三点菜单：点击弹出与长按相同的操作面板（加入歌单/删除/Lyrico 编辑），
+        // 让"有更多操作"这件事对首次使用者可见——长按是隐藏手势，三点按钮是显式入口。
+        Spacer(Modifier.width(2.dp))
+        IconButton(
+            onClick = onMoreClick,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.action_more),
+                tint = subColor,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

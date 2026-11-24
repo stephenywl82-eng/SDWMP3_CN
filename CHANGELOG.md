@@ -1,6 +1,20 @@
 # 更新日志 Changelog
 
-> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.25 / versionCode 941）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.26 / versionCode 942）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+
+## 9.26 (2026-11-24)
+
+> `versionName` 9.26 / `versionCode` 942。给主界面歌曲行加一个显式的"更多操作"入口。
+
+### 大白话这次改了啥
+- **每首歌右边多了个三点按钮**：以前想给歌加歌单、删除、用 Lyrico 编辑，只能长按歌曲（这是个隐藏手势，很多人不知道）。现在每行的时长右边有个三点按钮，点一下就弹出同样的菜单，功能一模一样。
+
+### 技术细节
+- `SongItem` 新增 `onMoreClick` 参数（带默认值，不影响其他调用），时长列右侧加 36dp `IconButton`（Icons.Default.MoreVert，18dp，副文字色）
+- 两个调用点（主列表 + 搜索结果）都接 `longPressSong = song`，复用现有 `AddToPlaylistSheet` 面板，操作功能与长按完全一致
+- 复用已有 `action_more` 字符串（en: More / zh: 更多）
+
+---
 
 ## 9.25 (2026-11-24)
 

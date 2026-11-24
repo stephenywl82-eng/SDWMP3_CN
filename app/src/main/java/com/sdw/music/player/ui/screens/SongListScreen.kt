@@ -1077,9 +1077,11 @@ fun SongListScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     // [2026-10-28] 主卡片改为「透明玻璃」：左右内收、右侧给 A-Z 索引留独立轨道，
-                    // 卡片左缘 16dp、右缘 52dp（索引栏占右侧 8~28dp，与卡片右缘恒有 24dp 空隙）；
+                    // 【V9.28】卡片右缘 52→28dp：原设计只算了容器的 52dp，漏算行内 22dp 右 padding，
+                    // 导致三点按钮离右缘约 74dp、与索引间空 46dp 显空。收紧后右侧总留白≈42dp，
+                    // 索引栏占 8~28dp，与按钮恒有约 14dp 空隙，左右视觉平衡（左侧仍 38dp）。
                     // 底部留白 104dp 让 Mini-Player 浮岛与主容器拉开间距。
-                    .padding(start = 16.dp, end = 52.dp)
+                    .padding(start = 16.dp, end = 28.dp)
                     .padding(bottom = 104.dp),
                 shape = RoundedCornerShape(28.dp),
                 // [2026-10-31] 去掉半透明「淡色框」：列表直接浮在氛围背景上（透明容器），A-Z 与迷你条按原边距定位。
@@ -1768,7 +1770,8 @@ fun SongItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 2.dp)
+            // 【V9.28】只收右侧 padding，保持左侧封面位置不变（见容器右缘注释）。
+            .padding(start = 10.dp, top = 2.dp, end = 6.dp, bottom = 2.dp)
             .then(
                 if (flat) {
                     // [M3 Expressive · 主界面区块化] 干净平铺行：取消独立卡片底，仅播放行带微弱强调底色，
@@ -1807,7 +1810,7 @@ fun SongItem(
                 onClick = { onClick(index) },
                 onLongClick = { onLongClick(index) }
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Cover art — DefaultCoverImage underneath, actual cover on top

@@ -1,6 +1,22 @@
 # 更新日志 Changelog
 
-> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.22 / versionCode 938）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.23 / versionCode 939）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+
+## 9.23 (2026-11-24)
+
+> `versionName` 9.23 / `versionCode` 939。这一版专修"设置页布局杂乱"，并对全站做了一次 M3 Expressive 合规审计。
+
+### 大白话这次改了啥
+- **不再"红绿灯"换色**：以前设置页从上往下滑，每个大板块的标题条颜色都不一样（棕、黄绿、青轮着来），看着很花。现在统一成同一个主色调，靠图标和标题区分板块，整页清爽很多。
+- **卡片不再"透出壁纸"**：以前卡片是半透明的，能看见背后的专辑封面和字样透过来，字压在花花绿绿的背景上很难读。现在把卡片调成接近不透明，文字底干净了。
+- **全站 UI 体检结果**：检查了所有界面，确认都已经统一在 M3 Expressive 上，没有残留的旧设计系统组件，不需要大返工。
+
+### 技术细节
+- `sectionContainerColor` / `sectionOnContainer`：21 个板块头由 Primary/Secondary/Tertiary 三色机械轮换，统一为 `primaryContainer` / `onPrimaryContainer` 单色系（保留 `SectionTone` 参数以便将来局部强调）
+- `SettingsCard` 壁纸下卡片 alpha：`0.52f → 0.92f`，消除壁纸/封面透出对文字可读性的干扰
+- M3 Expressive 合规审计：全站无 Miuix/Salt 残留导入；Switch 全部为自研 ExpressiveSwitch；Button 系列均为 M3 原生；硬编码色/圆角 <110 处且多为渐变与主题定义
+
+---
 
 ## 9.22 (2026-11-19)
 

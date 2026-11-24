@@ -3276,19 +3276,21 @@ private enum class SectionTone { Primary, Secondary, Tertiary }
 /** 子层通过它拿到所属板块的色调，无需每个调用点显式传参。 */
 private val LocalSectionTone = staticCompositionLocalOf { SectionTone.Primary }
 
+/**
+ * 【V9.23 设置页去杂乱】全站板块色系统一为 primary 一套。
+ *
+ * 之前 21 个板块头按 Primary→Secondary→Tertiary 机械轮换，一页里棕/黄绿/青三种容器色
+ * 来回撞（真机截图确认：相邻两块就是棕和黄绿），是"设置页杂乱"的第一元凶。
+ * M3 Expressive 设置页的正解是克制用色：所有板块头同一主色，层级靠图标 + 标题 + 留白
+ * 建立，而不是靠换色。这里保留 tone 参数只是为了将来局部强调，当前一律返回 primary。
+ */
 @Composable
-private fun sectionContainerColor(tone: SectionTone): Color = when (tone) {
-    SectionTone.Primary -> MaterialTheme.colorScheme.primaryContainer
-    SectionTone.Secondary -> MaterialTheme.colorScheme.secondaryContainer
-    SectionTone.Tertiary -> MaterialTheme.colorScheme.tertiaryContainer
-}
+private fun sectionContainerColor(tone: SectionTone): Color =
+    MaterialTheme.colorScheme.primaryContainer
 
 @Composable
-private fun sectionOnContainer(tone: SectionTone): Color = when (tone) {
-    SectionTone.Primary -> MaterialTheme.colorScheme.onPrimaryContainer
-    SectionTone.Secondary -> MaterialTheme.colorScheme.onSecondaryContainer
-    SectionTone.Tertiary -> MaterialTheme.colorScheme.onTertiaryContainer
-}
+private fun sectionOnContainer(tone: SectionTone): Color =
+    MaterialTheme.colorScheme.onPrimaryContainer
 
 /** 两个颜色按比例混合（用来做"父色调的弱化版"，避免整页三原色对撞）。 */
 private fun blendColor(from: Color, to: Color, t: Float): Color = Color(
@@ -3381,11 +3383,13 @@ private fun SettingsCard(
     // [Phase 5] 底色从"中性灰"改成"板块主色的弱化版"——整页每个板块都有自己的颜色身份，
     // 同时明度仍压在父头之下，父子关系靠明度差而不是靠分隔线表达。
     val wallpaper = WallpaperManager.hasWallpaper()
+    // 【V9.23 去杂乱】壁纸下卡片从 0.52 提到 0.92：真机截图确认 0.52 时背后的封面/M 标志
+    // 大面积透出，文字底脏、像没擦干净的玻璃。0.92 只留一丝壁纸气息，文字清晰、层级干净。
     val cardTone = blendColor(
         MaterialTheme.colorScheme.surfaceContainer,
         sectionContainerColor(tone),
         0.22f
-    ).copy(alpha = if (wallpaper) 0.52f else 0.96f)
+    ).copy(alpha = if (wallpaper) 0.92f else 0.96f)
     CompositionLocalProvider(LocalSectionTone provides tone) {
         Column(
             modifier = Modifier

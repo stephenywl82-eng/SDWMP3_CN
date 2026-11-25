@@ -1,6 +1,14 @@
 # 更新日志 Changelog
 
-> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.38 / versionCode 954）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.40 / versionCode 956）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+
+## 9.40 (2026-11-25)
+
+> `versionName` 9.40 / `versionCode` 956。①边缘灯对齐封面取色：`EdgePulseBand` 的色相原来取 `coverColors.firstOrNull`（调色板第一个色，可能是封面里某个偏红的小区域），导致边缘发红光、而按钮/歌词是绿色（同一首歌两种"封面色"）。改为统一走 `accentColor`（已经过 CoverTone.calm 收敛的封面主色，与按钮/歌词高亮/VU 表同源），真正对齐封面取色。②含 9.39 三行歌词字号放大（上/下一行 11→13sp、当前行 17→20sp、容器 80→96dp）。
+
+## 9.39 (2026-11-25)
+
+> `versionName` 9.39 / `versionCode` 955。关闭 VU 表后显示的三行歌词字号放大：`InlineLyric3` 上一行/下一行 11→13sp、当前行 17→20sp（halo 光晕层/逐字高亮/普通文本三处同步改，避免重影），容器高度 80→96dp 容纳更大字号。全屏歌词页、单行跑马歌词未动。
 
 ## 9.38 (2026-11-25)
 

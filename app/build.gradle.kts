@@ -29,8 +29,8 @@ android {
         applicationId = "com.sdw.music.player.cn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 954
-        versionName = "9.38"   // 【V9.38 沉浸细节】封面左右羽化0.05→0.12消竖直分割线；新增flatIcons——沉浸模式播放控制键去圆形底色、只留封面色图标(普通模式不变)。
+        versionCode = 956
+        versionName = "9.40"   // 【V9.40 边缘灯对齐取色+歌词字号】边缘灯色相改走accentColor(封面主色,与按钮/歌词一致)不再用coverColors首色(偏红)；含V9.39三行歌词放大(11→13sp/17→20sp/容器96dp)。
         // 【V9.27 歌曲信息】长按菜单/三点菜单新增「歌曲信息」入口，展示歌名/歌手/专辑/时长/格式/位深/采样率/码率/BPM/调性/流派/文件大小/路径。
         // 【V9.26 歌曲行尾三点菜单】主界面列表行时长右侧新增三点按钮，点击弹出与长按相同的操作面板（加入歌单/删除/Lyrico 编辑），把隐藏手势变成显式入口。
         // 【V9.25 长按菜单模糊背景】AddToPlaylistSheet 弹出时用 API31+ 窗口级 setBackgroundBlurRadius 把背后主界面虚化成毛玻璃；低版本保留原 scrim。

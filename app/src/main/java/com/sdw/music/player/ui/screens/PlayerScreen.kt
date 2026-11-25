@@ -3024,11 +3024,6 @@ private class EdgeBandCache {
         coverColors: List<Int>,
         accentColor: Color
     ) {
-    val coverHue = remember(coverColors) {
-        val hsv = FloatArray(3)
-        val c = coverColors.firstOrNull { it != 0 }
-        if (c != null) { android.graphics.Color.colorToHSV(c, hsv); hsv[0] } else -1f
-    }
     val accentHue = remember(accentColor) {
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(android.graphics.Color.rgb(
@@ -3037,7 +3032,11 @@ private class EdgeBandCache {
             (accentColor.blue * 255).toInt().coerceIn(0, 255)), hsv)
         hsv[0]
     }
-    val hueBase = (if (coverHue >= 0f) coverHue else accentHue + 360f) % 360f
+    // 【V9.40】边缘灯色相统一走 accentColor（与按钮/歌词高亮/VU 表同一个封面主色源）：
+    // 原来优先用 coverColors.firstOrNull（调色板第一个色，可能是封面里某个偏红的小区域），
+    // 导致边缘发红光而按钮/歌词是绿色 —— 同一首歌出现两种"封面色"。accentColor 已经过
+    // CoverTone.calm 收敛、色相保留，用它才真正"对齐封面取色"。
+    val hueBase = (accentHue + 360f) % 360f
 
     // 流动：色相沿边缘绕圈（极慢，近乎静止）
     // V8.67 The sweep gradient rotates once per 25s and the breathe cycle is 8s, yet both

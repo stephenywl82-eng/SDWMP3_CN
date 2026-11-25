@@ -1738,7 +1738,8 @@ fun InlineLyric3(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(80.dp)
+            // 【V9.39】三行歌词放大：容器 80→96dp 容纳更大字号
+            .height(96.dp)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -1747,8 +1748,9 @@ fun InlineLyric3(
             Text(
                 text = prevLine,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
+                    // 【V9.39】上一行 11→13sp
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
                     shadow = Shadow(color = Color.Black.copy(alpha = 0.55f), offset = Offset(0f, 1f), blurRadius = 4f)
                 ),
                 color = color.copy(alpha = 0.30f),
@@ -1793,8 +1795,8 @@ fun InlineLyric3(
                     Text(
                         text = line,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 17.sp,
-                            lineHeight = 21.sp,
+                            fontSize = 20.sp,
+                            lineHeight = 25.sp,
                             fontWeight = FontWeight.Medium,
                             shadow = Shadow(
                                 color = color.copy(alpha = 0.55f),
@@ -1817,8 +1819,8 @@ fun InlineLyric3(
                             clock = wClock,
                             color = color,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 17.sp,
-                                lineHeight = 21.sp,
+                                fontSize = 20.sp,
+                                lineHeight = 25.sp,
                                 fontWeight = FontWeight.Medium,
                                 shadow = Shadow(color = Color.Black.copy(alpha = 0.70f), offset = Offset(0f, 1f), blurRadius = 5f)
                             ),
@@ -1829,8 +1831,8 @@ fun InlineLyric3(
                         Text(
                             text = line,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 17.sp,
-                                lineHeight = 21.sp,
+                                fontSize = 20.sp,
+                                lineHeight = 25.sp,
                                 fontWeight = FontWeight.Medium,
                                 shadow = Shadow(color = Color.Black.copy(alpha = 0.70f), offset = Offset(0f, 1f), blurRadius = 5f)
                             ),
@@ -1848,8 +1850,9 @@ fun InlineLyric3(
             Text(
                 text = nextLine,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
+                    // 【V9.39】下一行 11→13sp
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
                     shadow = Shadow(color = Color.Black.copy(alpha = 0.6f), offset = Offset(0f, 1f), blurRadius = 4f)
                 ),
                 color = color.copy(alpha = 0.38f),

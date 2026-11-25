@@ -1165,7 +1165,9 @@ fun PlayerScreen(
                         ),
                         label = "immersiveFullCover"
                     ) { uri ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        // 【V9.37】封面顶部对齐到歌名下方（约 110dp），不再垂直居中：
+                        // v9.34 贴顶(0%)太高、v9.36 居中(约28%)太低遮歌词，正确位置是歌名下方。
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                             Image(
                                 painter = rememberAsyncImagePainter(
                                     model = ImageRequest.Builder(context)
@@ -1183,7 +1185,8 @@ fun PlayerScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .wrapContentHeight()
-                                    .align(Alignment.Center)
+                                    // 【V9.37】距顶部 110dp：紧接歌名/歌手下方开始（歌名栏约在顶部 8-11%）。
+                                    .padding(top = 110.dp)
                                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                                     .drawWithContent {
                                         val w = size.width

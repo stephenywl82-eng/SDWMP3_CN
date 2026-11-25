@@ -874,6 +874,8 @@
     <string name="diag_realtime_response">实时频响</string>
     <string name="lyric_write_tag_need_permission">写入内嵌标签需要存储权限</string>
     <string name="lyric_write_tag_explain">歌词已保存为 .lrc。要把歌词写进音频文件的内嵌标签（FLAC / MP3 / WAV），需要开启「所有文件访问」权限。是否前往授权？</string>
+    <string name="lyrics_saved_and_embedded">歌词已保存并写入音频文件内嵌标签</string>
+    <string name="lyrics_embedded_unsupported">歌词已保存为 .lrc。此格式不支持内嵌歌词，仅 FLAC / MP3 / WAV 支持。</string>
     <string name="action_grant_all_files">去授权</string>
     <string name="player_previous">上一首</string>
     <string name="player_next">下一首</string>

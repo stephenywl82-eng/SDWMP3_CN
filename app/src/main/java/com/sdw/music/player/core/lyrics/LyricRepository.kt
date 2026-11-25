@@ -58,6 +58,11 @@ class LyricRepository private constructor(
     // 【v7.XX】Local LRC 文件匹配器（Search同级目录+常见Lyrics目录）
     private val localLrcProvider = SaltLyricProvider()
     private val cacheLock = Any()
+
+    // 【V9.41】最近一次「保存歌词」的内嵌结果，供 UI 精确提示用户（成/缺授权/格式不支持）
+    enum class EmbedOutcome { SKIPPED, SUCCESS, FAILED, UNSUPPORTED }
+    @Volatile var lastEmbedOutcome: EmbedOutcome = EmbedOutcome.SKIPPED
+        private set
     
     /**
      * 【V7.70】暴露单个 provider 供 UI 按需获取Lyrics
@@ -636,12 +641,20 @@ class LyricRepository private constructor(
 
             // 内嵌进音频 tag（FLAC / MP3 / WAV），失败不影响 .lrc 保存结果
             var embeddedOk = false
+            // 【V9.41】默认「不适用/未尝试」；下方按实际情况改写，供 UI 精确提示
+            lastEmbedOutcome = EmbedOutcome.SKIPPED
             if (actualPath.isNotBlank() && !actualPath.startsWith("content://")) {
                 val ext = actualPath.substringAfterLast('.', "").lowercase()
                 // [V8.134] 补 wav/wave：V8.129 的 WAV 写入器此前被这道门闸挡死
                 if (ext == "flac" || ext == "mp3" || ext == "wav" || ext == "wave") {
                     embeddedOk = com.sdw.music.player.core.audio.metadata.LyricsEmbedder.embedLyrics(actualPath, lyrics)
-                    Log.d(TAG, "💾 内嵌歌词${if (embeddedOk) "成功" else "失败/不支持"}: $actualPath")
+                    // 【V9.41】区分「成功」「失败」——失败多半是缺「所有文件访问」授权
+                    lastEmbedOutcome = if (embeddedOk) EmbedOutcome.SUCCESS else EmbedOutcome.FAILED
+                    Log.d(TAG, "💾 内嵌歌词${if (embeddedOk) "成功" else "失败/缺权限"}: $actualPath")
+                } else {
+                    // 【V9.41】格式本身不支持内嵌（如 m4a/ogg/aac）——写不了，不是权限问题
+                    lastEmbedOutcome = EmbedOutcome.UNSUPPORTED
+                    Log.d(TAG, "💾 内嵌跳过（格式不支持）: .$ext")
                 }
             }
             // [V8.128] 内嵌源在 autoMatch 里是第 0 优先级：内嵌没更新就抑制它，

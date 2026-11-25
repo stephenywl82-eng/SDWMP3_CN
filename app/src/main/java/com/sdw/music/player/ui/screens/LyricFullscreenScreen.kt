@@ -820,16 +820,24 @@ fun LyricFullscreenScreen(
                                 val repo = LyricRepository.getInstance(context)
                                 val saved = repo.saveLyricsDirectly(song!!, editingLrcText)
                                 if (saved != null) {
-                                    // [V8.129] .lrc 已保存成功；若音频内嵌标签因缺「所有文件访问」写不进去，
-                                    // 明确提示并引导授权（否则用户只看到「没写入内嵌」，不知原因）。
-                                    val blocked = withContext(Dispatchers.IO) { needsAllFilesAccess(song!!) }
+                                    // 【V9.41】读取实际内嵌结果，给用户明确提示（之前无论内嵌成没成都只说「歌词已保存」，
+                                    // 用户不知道歌词到底有没有写进音频文件）。
+                                    val outcome = repo.lastEmbedOutcome
+                                    // [V8.129] 仅当「格式支持但缺『所有文件访问』授权」时才引导授权。
+                                    val blocked = outcome == LyricRepository.EmbedOutcome.FAILED &&
+                                            withContext(Dispatchers.IO) { needsAllFilesAccess(song!!) }
                                     // 重新解析并显示
                                     withContext(Dispatchers.Main) {
                                         rawLrcContent = editingLrcText
                                         lyricLines = LrcParser.parse(editingLrcText)
                                         sourceLabel = context.getString(R.string.lyrics_local_edit)
                                         onLyricsSaved?.invoke(editingLrcText)
-                                        Toast.makeText(context, R.string.lyrics_saved, Toast.LENGTH_SHORT).show()
+                                        val msg = when (outcome) {
+                                            LyricRepository.EmbedOutcome.SUCCESS -> R.string.lyrics_saved_and_embedded
+                                            LyricRepository.EmbedOutcome.UNSUPPORTED -> R.string.lyrics_embedded_unsupported
+                                            else -> R.string.lyrics_saved  // SKIPPED / FAILED(缺授权另弹窗)
+                                        }
+                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                         if (blocked) showStorageGuide = true
                                     }
                                 } else {

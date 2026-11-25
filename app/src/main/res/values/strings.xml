@@ -874,6 +874,8 @@
     <string name="diag_realtime_response">Live frequency response</string>
     <string name="lyric_write_tag_need_permission">Writing embedded tags needs storage permission</string>
     <string name="lyric_write_tag_explain">Lyrics saved as .lrc. To write them into the audio file\'s embedded tag (FLAC / MP3 / WAV) you need All Files Access. Grant it now?</string>
+    <string name="lyrics_saved_and_embedded">Lyrics saved and embedded into the audio file</string>
+    <string name="lyrics_embedded_unsupported">Lyrics saved as .lrc. This format does not support embedded lyrics; only FLAC / MP3 / WAV do.</string>
     <string name="action_grant_all_files">Grant Access</string>
     <string name="player_previous">Previous</string>
     <string name="player_next">Next</string>

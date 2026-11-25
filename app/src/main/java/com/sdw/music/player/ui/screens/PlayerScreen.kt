@@ -1185,8 +1185,9 @@ fun PlayerScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .wrapContentHeight()
-                                    // 【V9.37】距顶部 110dp：紧接歌名/歌手下方开始（歌名栏约在顶部 8-11%）。
-                                    .padding(top = 110.dp)
+                                    // 【V9.41】距顶部 130dp：比 v9.37 的 110dp 再下移 20dp，
+                                    // 与歌手名拉开间距不再拥挤；歌名栏约在顶部 8-11%，封面从约 13-15% 开始。
+                                    .padding(top = 130.dp)
                                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                                     .drawWithContent {
                                         val w = size.width

@@ -29,8 +29,8 @@ android {
         applicationId = "com.sdw.music.player.cn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 944
-        versionName = "9.28"   // 【V9.28 主界面右侧留白收紧】列表容器右缘 52→28dp、行内右侧 padding 22→14dp，三点按钮贴近 A-Z 索引，消除右侧大片空白，左右视觉平衡。
+        versionCode = 945
+        versionName = "9.29"   // 【V9.29 新增俄语】设置语言循环新增 Русский，values-ru 全量 590 条核心文案翻译，10 种语言补齐 language_russian 显示名。
         // 【V9.27 歌曲信息】长按菜单/三点菜单新增「歌曲信息」入口，展示歌名/歌手/专辑/时长/格式/位深/采样率/码率/BPM/调性/流派/文件大小/路径。
         // 【V9.26 歌曲行尾三点菜单】主界面列表行时长右侧新增三点按钮，点击弹出与长按相同的操作面板（加入歌单/删除/Lyrico 编辑），把隐藏手势变成显式入口。
         // 【V9.25 长按菜单模糊背景】AddToPlaylistSheet 弹出时用 API31+ 窗口级 setBackgroundBlurRadius 把背后主界面虚化成毛玻璃；低版本保留原 scrim。

@@ -2348,6 +2348,7 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                         "zh-TW" -> stringResource(R.string.language_traditional_chinese)
                         "pt" -> stringResource(R.string.language_portuguese)
                         "hi" -> stringResource(R.string.language_hindi)
+                        "ru" -> stringResource(R.string.language_russian)
                         else -> stringResource(R.string.language_system)
                     }
                     SettingsCard(tone = SectionTone.Secondary) {

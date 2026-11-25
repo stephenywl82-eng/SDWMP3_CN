@@ -16,6 +16,7 @@
 <string name="language_traditional_chinese">繁体中文</string>
 <string name="language_portuguese">葡萄牙语</string>
 <string name="language_hindi">印地语</string>
+    <string name="language_russian">俄语</string>
     <string name="settings_appearance">外观</string>
     <string name="settings_artist_avatar">艺人头像</string>
     <string name="settings_artist_avatar_on">开 · 获取艺人头像</string>

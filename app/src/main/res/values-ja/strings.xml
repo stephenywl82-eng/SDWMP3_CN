@@ -16,6 +16,7 @@
 <string name="language_traditional_chinese">繁体字中国語</string>
 <string name="language_portuguese">ポルトガル語</string>
 <string name="language_hindi">ヒンディー語</string>
+    <string name="language_russian">ロシア語</string>
     <string name="settings_appearance">外観</string>
     <string name="settings_light_mode">ライトモード</string>
     <string name="settings_light_mode_on">オン · ライトテーマ</string>

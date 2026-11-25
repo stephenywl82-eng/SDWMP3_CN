@@ -16,6 +16,7 @@
 <string name="language_traditional_chinese">繁體中文</string>
 <string name="language_portuguese">葡萄牙語</string>
 <string name="language_hindi">印地語</string>
+    <string name="language_russian">俄語</string>
     <string name="settings_appearance">外觀</string>
     <string name="settings_light_mode">淺色模式</string>
     <string name="settings_light_mode_on">開 · 淺色主題</string>

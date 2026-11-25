@@ -16,6 +16,7 @@
 <string name="language_traditional_chinese">번체 중국어</string>
 <string name="language_portuguese">포르투갈어</string>
 <string name="language_hindi">힌디어</string>
+    <string name="language_russian">러시아어</string>
     <string name="settings_appearance">외형</string>
     <string name="settings_light_mode">라이트 모드</string>
     <string name="settings_light_mode_on">켜짐 · 라이트 테마</string>

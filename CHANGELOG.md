@@ -1,6 +1,15 @@
 # 更新日志 Changelog
 
-> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.28 / versionCode 944）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.29 / versionCode 945）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+
+## 9.29 (2026-11-25)
+
+> `versionName` 9.29 / `versionCode` 945。设置语言新增俄语。
+>
+> - AppLanguageManager.SUPPORTED 增加 "ru"，语言循环切换末位加入 Русский。
+> - 新建 `res/values-ru/strings.xml`，翻译 590 条核心文案（含 DSP/EQ/Diagnostics/歌单/歌词/USB DAC 等），格式化占位符与英文逐条校验一致。
+> - 10 种语言的 strings.xml 均补齐 `language_russian` 显示名（Русский / Russian / 俄语 / Ruso / Russe…）。
+> - SettingsScreen 语言 when 分支增加 "ru" -> language_russian。
 
 ## 9.28 (2026-11-24)
 

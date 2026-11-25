@@ -1192,11 +1192,12 @@ fun PlayerScreen(
                                     .drawWithContent {
                                         val w = size.width
                                         val h = size.height
-                                        val topBand = h * 0.09f
-                                        val botBand = h * 0.24f   // 底边过渡最宽，重点消分割线
-                                        // 【V9.38】左右羽化 0.05→0.12：原太窄，封面左右矩形硬边仍怼在
-                                        // 虚化背景上形成竖直分割线；加宽让两侧也柔和溶进背景。
-                                        val sideBand = w * 0.12f
+                                        // 【V9.42】羽化大幅收窄：v9.35~v9.41 的 顶9%/底24%/左右12% 过渡带太宽，
+                                        // 白底封面被雾化一大圈，人像/文字都糊进雾里（用户反馈「过渡模糊好丑」）。
+                                        // 现在只留极窄一圈柔化硬边，封面主体保持清晰锐利。
+                                        val topBand = h * 0.02f
+                                        val botBand = h * 0.05f
+                                        val sideBand = w * 0.035f
                                         drawContent()
                                         // 上：透明→实
                                         drawRect(

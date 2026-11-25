@@ -1209,6 +1209,8 @@ fun PlayerControlBar(
     canSkip: Boolean = true,
     modifier: Modifier = Modifier,
     playButtonSize: Dp = SDWTransport.Play,
+    /** 【V9.38】沉浸模式：去掉按键圆形底色，只让图标本身带封面色（避免大块亮圆压在画面上）。 */
+    flatIcons: Boolean = false,
     onInteract: () -> Unit = {}
 ) {
     val sideSize = SDWTransport.Side
@@ -1226,8 +1228,16 @@ fun PlayerControlBar(
     // 与主播放键保持一致：有封面带封面色调，无封面时 accentColor 回落主题 primary，混合出中性 secondary 调。
     // [2026-10-29] 上/下一曲也改成纯封面色（原来是「封面色 45% 混主题 secondaryContainer」，
     // 混完偏灰，和实心封面色的播放键对不上）。图标按封面明度自动取深/浅。
-    val stepContainer = accentColor.copy(alpha = 0.72f)
-    val stepContent = if (accentColor.luminance() > 0.5f) Color(0xFF101114) else Color.White
+    // 【V9.38】沉浸模式 flatIcons：容器全透明、图标直接用封面色（无背景圆）；
+    // 普通模式保持原样（上/下一曲 72% 封面色圆底 + 播放键实心圆）。
+    val stepContainer = if (flatIcons) Color.Transparent else accentColor.copy(alpha = 0.72f)
+    val stepContent = if (flatIcons) {
+        accentColor
+    } else if (accentColor.luminance() > 0.5f) Color(0xFF101114) else Color.White
+    val playContainer = if (flatIcons) Color.Transparent else accentColor
+    val playContent = if (flatIcons) {
+        accentColor
+    } else if (accentColor.luminance() > 0.5f) Color(0xFF101114) else Color.White
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -1300,9 +1310,9 @@ fun PlayerControlBar(
                     scaleY = pressScale
                 },
             colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = accentColor,
-                // 图标色按容器明度自动取深/浅，浅色封面取出来的 accent 也不会糊在一起
-                contentColor = if (accentColor.luminance() > 0.5f) Color(0xFF101114) else Color.White
+                // 【V9.38】沉浸 flatIcons：透明底 + 封面色图标（无背景圆）
+                containerColor = playContainer,
+                contentColor = playContent
             )
         ) {
             // [V8.44] both glyphs coexist and cross-fade off pauseProgress

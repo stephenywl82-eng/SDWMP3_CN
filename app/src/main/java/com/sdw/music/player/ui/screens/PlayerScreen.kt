@@ -1193,7 +1193,9 @@ fun PlayerScreen(
                                         val h = size.height
                                         val topBand = h * 0.09f
                                         val botBand = h * 0.24f   // 底边过渡最宽，重点消分割线
-                                        val sideBand = w * 0.05f
+                                        // 【V9.38】左右羽化 0.05→0.12：原太窄，封面左右矩形硬边仍怼在
+                                        // 虚化背景上形成竖直分割线；加宽让两侧也柔和溶进背景。
+                                        val sideBand = w * 0.12f
                                         drawContent()
                                         // 上：透明→实
                                         drawRect(
@@ -2863,6 +2865,8 @@ private fun PortraitLayout(coverUri: String?,
             modifier = Modifier.fillMaxWidth().padding(horizontal = SDWTransport.Gutter),
             canSkip = state.songCount != 1,
             playButtonSize = if (isRazrOuter) 48.dp else SDWTransport.Play,
+            // 【V9.38】沉浸模式按键去圆底、只留封面色图标；普通模式保持原样
+            flatIcons = immersive,
             onInteract = { bottomAutoHide?.poke() }
         )
         }

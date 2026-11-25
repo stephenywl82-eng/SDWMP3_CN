@@ -275,6 +275,10 @@ fun PlayerScreen(
         val w = context.resources.displayMetrics.widthPixels
         (w / 3).coerceAtLeast(320)
     }
+    // 【V9.34】沉浸满屏封面：完整不裁切铺满宽度，按屏幕真实宽度解码保证清晰。
+    val fullDecodePx = remember(context) {
+        context.resources.displayMetrics.widthPixels.coerceAtLeast(720)
+    }
     suspend fun preheatCoverImages(uri: String) {
         val loader = coil.Coil.imageLoader(context)
         withContext(Dispatchers.IO) {
@@ -296,6 +300,17 @@ fun PlayerScreen(
                     ImageRequest.Builder(context)
                         .data(uri)
                         .size(bgDecodePx)
+                        .allowHardware(false)
+                        .crossfade(false)
+                        .build()
+                )
+            }
+            // 【V9.34】沉浸满屏封面：按屏幕宽度解码，与满屏图显示请求同参 → 同缓存键
+            runCatching {
+                loader.execute(
+                    ImageRequest.Builder(context)
+                        .data(uri)
+                        .size(fullDecodePx)
                         .allowHardware(false)
                         .crossfade(false)
                         .build()
@@ -1129,12 +1144,42 @@ fun PlayerScreen(
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
-                            // 【V9.33】虚化背景衬托封面卡片：沉浸 0.72（色彩饱满），普通 0.65
-                            alpha = if (immersivePlayer) 0.72f else 0.65f
+                            // 【V9.34】沉浸模式虚化铺底（填上下留白）；普通模式做氛围背景
+                            alpha = if (immersivePlayer) 0.85f else 0.65f
                         )
                     }
                     // 【V8.142】原先这里的第二层 B 叠加层已删除（见上方 bgTargetUri 注释）：
                     // 单层 Crossfade 即可完成与音频同相的 A→B 过渡，且交接无亮度跳变。
+                }
+                // 【V9.34 沉浸满屏封面】在虚化铺底之上，叠一张「完整不裁切」的封面图：
+                // ContentScale.Fit 保证方形/任意比例封面整体可见（不再 Crop 裁成大脸），
+                // 宽度铺满屏、高度按比例，上下留白正好露出下面同图的虚化铺底 → 融合成整屏大图。
+                // 转场飞行期间（blurFrozen）不挂这层，避免和共享元素动画抢 GPU。
+                if (immersivePlayer && !blurFrozen) {
+                    Crossfade(
+                        targetState = bgShownUri,
+                        modifier = Modifier.fillMaxSize(),
+                        animationSpec = tween(
+                            if (xfadeOverlayVisible) crossfadeInfo.durationMs.coerceIn(1000, 15000) else 600,
+                            easing = FastOutSlowInEasing
+                        ),
+                        label = "immersiveFullCover"
+                    ) { uri ->
+                        Image(
+                            painter = rememberAsyncImagePainter(
+                                model = ImageRequest.Builder(context)
+                                    .data(uri)
+                                    .size(fullDecodePx)
+                                    .allowHardware(false)
+                                    .crossfade(false)
+                                    .build()
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxWidth().wrapContentHeight().align(Alignment.Center),
+                            contentScale = ContentScale.Fit,
+                            alpha = 1f
+                        )
+                    }
                 }
             // 氛围渐变：沉浸模式只压底部护住文字、顶部留给封面自由晕开（无边界）；普通模式上下柔和压暗
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -2588,9 +2633,6 @@ private fun PortraitLayout(coverUri: String?,
                         minOf(maxWidth * 0.72f, maxHeight - 36.dp, artSize).coerceAtLeast(96.dp)
                     }
                     val glowPad = if (immersive) 0.dp else 36.dp
-                    // 【V9.33】恢复方形封面卡片：背景用同图虚化做氛围延伸，二者融合但封面本体清晰可见。
-                    // 大图档（260dp）与背景同源同色，边缘羽化后自然溶进背景。
-                    val coverPainter = rememberSharedCoverPainter(coverUri, big = true)
                     // 普通模式这个框的尺寸 = 封面本体尺寸（maxArt + 36dp），内容居中，
                     // 与改动前**完全一致**（原来 BoxWithConstraints 里直接放的就是它）。
                     Box(
@@ -2600,51 +2642,12 @@ private fun PortraitLayout(coverUri: String?,
                         contentAlignment = Alignment.Center
                     ) {
                         if (immersive) {
-                            // 【V9.33】方形封面卡片 + 同图虚化背景融合：封面本体清晰可见，
-                            // 边缘用轻羽化溶进背后同图光晕（band 从 0.13 收到 0.08，卡片轮廓更完整）。
+                            // 【V9.34】封面已由底层「完整不裁切满屏封面」呈现，这里不再画独立卡片。
+                            // 中间区域透明、透出底层大图；只保留透明手势层承接点击/双击/横滑。
                             Box(
                                 modifier = Modifier.size(maxArt),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Image(
-                                    painter = coverPainter,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(maxArt)
-                                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                                        .drawWithContent {
-                                            val band = size.minDimension * 0.08f
-                                            val bh = band / size.height
-                                            val bw = band / size.width
-                                            drawContent()
-                                            drawRect(
-                                                brush = Brush.verticalGradient(
-                                                    0f to Color.Transparent, bh to Color.Black, 1f to Color.Black
-                                                ),
-                                                blendMode = BlendMode.DstIn
-                                            )
-                                            drawRect(
-                                                brush = Brush.verticalGradient(
-                                                    0f to Color.Black, (1f - bh) to Color.Black, 1f to Color.Transparent
-                                                ),
-                                                blendMode = BlendMode.DstIn
-                                            )
-                                            drawRect(
-                                                brush = Brush.horizontalGradient(
-                                                    0f to Color.Transparent, bw to Color.Black, 1f to Color.Black
-                                                ),
-                                                blendMode = BlendMode.DstIn
-                                            )
-                                            drawRect(
-                                                brush = Brush.horizontalGradient(
-                                                    0f to Color.Black, (1f - bw) to Color.Black, 1f to Color.Transparent
-                                                ),
-                                                blendMode = BlendMode.DstIn
-                                            )
-                                        }
-                                        .clip(RoundedCornerShape(percent = 12)),
-                                    contentScale = ContentScale.Crop
-                                )
                                 // 手势层：透明，仅承接点击/双击/横滑（进专辑、播放暂停、切歌）
                                 PlayerCoverArt(
                                     artUri = coverUri,

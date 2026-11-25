@@ -1,6 +1,14 @@
 # 更新日志 Changelog
 
-> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.42 / versionCode 958）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.44 / versionCode 960）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+
+## 9.44 (2026-11-25)
+
+- 封面下载工具支持 M4A/MP4：此前 `AudioCoverEmbedder` 仅识别 flac/mp3，M4A 报「Format not supported yet: M4A」导致曲库 102 首歌全部无法嵌入。现新增 `embedM4aStream`，解析 MP4 atom 树 `moov→udta→meta→ilst→covr` 写入封面（JPEG type 13 / PNG type 14），已有 covr 则替换、重复自动去重。用临时文件 + 原子替换，任何异常都删除临时文件、原音乐文件零改动，不会损坏曲库。单曲 >220MB 直接拒绝防 OOM。单曲嵌入与「一键嵌入全部」均覆盖。（含 9.43 三行歌词下移）
+
+## 9.43 (2026-11-25)
+
+- 打开 VU 表时三行歌词下移：歌词块下方留白 34→14dp，歌词整体下移约 20dp 离开封面人像、不再重叠；下方 VU 表/进度条/控制条位置不变（weight(1f) 封面 Box 自动长高补齐）。关闭 VU 表的布局不变。
 
 ## 9.42 (2026-11-25)
 

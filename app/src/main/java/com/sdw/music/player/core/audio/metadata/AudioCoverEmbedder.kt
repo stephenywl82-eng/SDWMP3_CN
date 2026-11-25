@@ -56,6 +56,8 @@ object AudioCoverEmbedder {
             val result = when (format) {
                 "flac" -> embedFlacStream(songFile, coverBytes)
                 "mp3" -> embedMp3Stream(songFile, coverBytes)
+                // 【V9.44】M4A/MP4 封面写入：moov/udta/meta/ilst/covr
+                "m4a" -> embedM4aStream(songFile, coverBytes)
                 else -> EmbedResult.Failure(
                     "Unsupported format: $format",
                     unsupportedFormat = format
@@ -356,5 +358,174 @@ object AudioCoverEmbedder {
         buf[offset + 1] = ((value shr 14) and 0x7F).toByte()
         buf[offset + 2] = ((value shr 7) and 0x7F).toByte()
         buf[offset + 3] = (value and 0x7F).toByte()
+    }
+
+    // ============================================================
+    // 【V9.44】M4A / MP4 封面写入：moov → udta → meta → ilst → covr
+    // 用临时文件 + 原子替换：任何一步失败都保留原文件不动，绝不损坏曲库。
+    // meta 是 FullBox，子 atom 从 header+4(version/flags) 开始，解析时需跳过。
+    // ============================================================
+    private const val MAX_M4A_BYTES = 220L * 1024 * 1024 // 单曲上限 220MB，超出直接拒绝避免 OOM
+
+    private data class Mp4Atom(val type: String, val start: Int, val size: Int, val headerSize: Int) {
+        val end: Int get() = start + size
+        val bodyStart: Int get() = start + headerSize
+    }
+
+    private fun u32(b: ByteArray, off: Int): Long =
+        ((b[off].toLong() and 0xFF) shl 24) or ((b[off + 1].toLong() and 0xFF) shl 16) or
+            ((b[off + 2].toLong() and 0xFF) shl 8) or (b[off + 3].toLong() and 0xFF)
+
+    private fun be32(v: Int): ByteArray =
+        ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(v).array()
+
+    private fun mp4Box(type: String, payload: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(be32(8 + payload.size))
+        out.write(type.toByteArray(StandardCharsets.US_ASCII))
+        out.write(payload)
+        return out.toByteArray()
+    }
+
+    /** 解析 [start, end) 区间内的相邻 box；遇到损坏/64-bit 超界即停止（容错）。 */
+    private fun parseMp4Boxes(b: ByteArray, start: Int, end: Int): List<Mp4Atom> {
+        val out = mutableListOf<Mp4Atom>()
+        var p = start
+        while (p + 8 <= end) {
+            val size32 = u32(b, p)
+            var header = 8
+            var size: Long = size32
+            if (size32 == 1L) {
+                if (p + 16 > end) break
+                var ext = 0L
+                for (k in 0 until 8) ext = (ext shl 8) or (b[p + 8 + k].toLong() and 0xFF)
+                size = ext
+                header = 16
+            } else if (size32 == 0L) {
+                size = (end - p).toLong()
+            }
+            if (size < header || size > Int.MAX_VALUE || p + size > end) break
+            val type = String(b, p + 4, 4, StandardCharsets.US_ASCII)
+            out.add(Mp4Atom(type, p, size.toInt(), header))
+            p += size.toInt()
+        }
+        return out
+    }
+
+    private fun buildMp4CovrAtom(image: ByteArray): ByteArray {
+        val isPng = image.size >= 8 && image[0] == 0x89.toByte() && image[1] == 0x50.toByte() &&
+            image[2] == 0x4E.toByte() && image[3] == 0x47.toByte()
+        val typeCode = if (isPng) 0x0000000E else 0x0000000D // 0x0D=JPEG, 0x0E=PNG
+        val body = ByteArrayOutputStream()
+        body.write(be32(typeCode))
+        body.write(be32(0)) // locale
+        body.write(image)
+        return mp4Box("covr", mp4Box("data", body.toByteArray()))
+    }
+
+    private fun buildMetaWithCovr(covr: ByteArray): ByteArray {
+        // meta = header + [4B version/flags] + ilst(covr)
+        val body = ByteArrayOutputStream()
+        body.write(be32(0)) // version + flags
+        body.write(mp4Box("ilst", covr))
+        return mp4Box("meta", body.toByteArray())
+    }
+
+    /** 重建 ilst：保留其它 atom，covr 只留一个（替换首个、删除重复）。 */
+    private fun replaceCovrInIlst(b: ByteArray, ilst: Mp4Atom, covr: ByteArray): ByteArray {
+        val children = parseMp4Boxes(b, ilst.bodyStart, ilst.end)
+        val body = ByteArrayOutputStream()
+        var written = false
+        for (c in children) {
+            if (c.type == "covr") {
+                if (!written) { body.write(covr); written = true }
+            } else {
+                body.write(b, c.start, c.size)
+            }
+        }
+        if (!written) body.write(covr)
+        return mp4Box("ilst", body.toByteArray())
+    }
+
+    private fun replaceCovrInMeta(b: ByteArray, meta: Mp4Atom, covr: ByteArray): ByteArray? {
+        // meta 是 FullBox：子 atom 从 bodyStart+4 开始
+        val childStart = meta.bodyStart + 4
+        if (childStart > meta.end) return null
+        val children = parseMp4Boxes(b, childStart, meta.end)
+        val ilstIdx = children.indexOfFirst { it.type == "ilst" }
+        val body = ByteArrayOutputStream()
+        body.write(b, meta.bodyStart, 4) // 原样保留 version/flags
+        for (i in children.indices) {
+            val c = children[i]
+            if (i == ilstIdx) {
+                body.write(replaceCovrInIlst(b, c, covr))
+            } else {
+                body.write(b, c.start, c.size)
+            }
+        }
+        if (ilstIdx < 0) body.write(mp4Box("ilst", covr))
+        return mp4Box("meta", body.toByteArray())
+    }
+
+    private fun replaceCovrInUdta(b: ByteArray, udta: Mp4Atom, covr: ByteArray): ByteArray? {
+        val children = parseMp4Boxes(b, udta.bodyStart, udta.end)
+        val metaIdx = children.indexOfFirst { it.type == "meta" }
+        val newMeta = if (metaIdx >= 0) replaceCovrInMeta(b, children[metaIdx], covr)
+                      else buildMetaWithCovr(covr) ?: return null
+        val body = ByteArrayOutputStream()
+        for (i in children.indices) {
+            if (i == metaIdx) body.write(newMeta) else body.write(b, children[i].start, children[i].size)
+        }
+        if (metaIdx < 0) body.write(newMeta)
+        return mp4Box("udta", body.toByteArray())
+    }
+
+    private fun replaceCovrInMoov(b: ByteArray, moov: Mp4Atom, covr: ByteArray): ByteArray? {
+        val children = parseMp4Boxes(b, moov.bodyStart, moov.end)
+        if (children.isEmpty()) return null
+        val udtaIdx = children.indexOfFirst { it.type == "udta" }
+        val newUdta = if (udtaIdx >= 0) replaceCovrInUdta(b, children[udtaIdx], covr)
+                      else mp4Box("udta", buildMetaWithCovr(covr)) ?: return null
+        val body = ByteArrayOutputStream()
+        for (i in children.indices) {
+            if (i == udtaIdx) body.write(newUdta) else body.write(b, children[i].start, children[i].size)
+        }
+        if (udtaIdx < 0) body.write(newUdta)
+        return mp4Box("moov", body.toByteArray())
+    }
+
+    private fun embedM4aStream(file: File, coverBytes: ByteArray): EmbedResult {
+        if (file.length() > MAX_M4A_BYTES)
+            return EmbedResult.Failure("M4A too large: ${file.length() / 1048576}MB")
+        val data = try {
+            file.readBytes()
+        } catch (e: Exception) {
+            return EmbedResult.Failure("Read M4A failed: ${e.message}")
+        }
+        if (data.size < 16) return EmbedResult.Failure("M4A too small")
+        val top = parseMp4Boxes(data, 0, data.size)
+        val moov = top.firstOrNull { it.type == "moov" }
+            ?: return EmbedResult.Failure("M4A: no moov atom")
+        val newMoov = replaceCovrInMoov(data, moov, buildMp4CovrAtom(coverBytes))
+            ?: return EmbedResult.Failure("M4A: malformed atom tree")
+
+        val out = ByteArrayOutputStream(data.size + newMoov.size + 1024)
+        out.write(data, 0, moov.start)
+        out.write(newMoov)
+        out.write(data, moov.end, data.size - moov.end)
+
+        val temp = File(file.absolutePath + ".tmp")
+        return try {
+            FileOutputStream(temp).use { it.write(out.toByteArray()) }
+            if (!temp.renameTo(file)) {
+                temp.delete()
+                EmbedResult.Failure("Failed to replace M4A file")
+            } else {
+                EmbedResult.Success
+            }
+        } catch (e: Exception) {
+            temp.delete()
+            EmbedResult.Failure("Write M4A failed: ${e.message}")
+        }
     }
 }

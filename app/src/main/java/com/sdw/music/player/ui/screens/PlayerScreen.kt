@@ -2781,7 +2781,10 @@ private fun PortraitLayout(coverUri: String?,
             // 收窄。控件顺序是从底部往上排的，所以只有歌词会上移 50dp，
             // 下方 VU 表/进度条/控制条/机型水印的绝对位置不变（封面按 maxHeight 自适应，
             // 空间不足时会自动缩小，不会和歌词重叠）。
-            Spacer(Modifier.height(if (isCompact) 14.dp else 34.dp))
+            // 【V9.43】打开 VU 表后三行歌词压在封面人像下半部（见用户截图）——减小这段下方
+            // 留白，让歌词往下移约 20dp 离开封面主体；下方 VU 表/进度/控制位置不变，
+            // weight(1f) 的封面 Box 自动长高补齐，歌词与 VU 表仍有 14dp 间距不会重叠。
+            Spacer(Modifier.height(14.dp))
         }
 
         // [V8.45] Both branches now give the cover weight(1f), so a second flex spacer

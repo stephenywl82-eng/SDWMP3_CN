@@ -29,8 +29,8 @@ android {
         applicationId = "com.sdw.music.player.cn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 950
-        versionName = "9.34"   // 【V9.34 沉浸整屏封面】按参考图重做：一张完整封面 ContentScale.Fit 铺满屏宽(不再 Crop 裁成大脸/不再独立小卡片)，上下留白由同图虚化铺底填充融合，标题歌词浮在整屏大图上。普通模式不变。
+        versionCode = 952
+        versionName = "9.36"   // 【V9.36 沉浸布局修正】封面用满屏Box真垂直居中(原align在Crossfade里未生效导致贴顶占上半屏)，叠加V9.35四周DSTIn羽化消白底分割线——封面居中完整、四周虚化自然晕开、无分割线。保留Fit完整封面+同图虚化铺底。普通模式不变。
         // 【V9.27 歌曲信息】长按菜单/三点菜单新增「歌曲信息」入口，展示歌名/歌手/专辑/时长/格式/位深/采样率/码率/BPM/调性/流派/文件大小/路径。
         // 【V9.26 歌曲行尾三点菜单】主界面列表行时长右侧新增三点按钮，点击弹出与长按相同的操作面板（加入歌单/删除/Lyrico 编辑），把隐藏手势变成显式入口。
         // 【V9.25 长按菜单模糊背景】AddToPlaylistSheet 弹出时用 API31+ 窗口级 setBackgroundBlurRadius 把背后主界面虚化成毛玻璃；低版本保留原 scrim。

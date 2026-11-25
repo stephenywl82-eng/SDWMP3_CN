@@ -1165,20 +1165,66 @@ fun PlayerScreen(
                         ),
                         label = "immersiveFullCover"
                     ) { uri ->
-                        Image(
-                            painter = rememberAsyncImagePainter(
-                                model = ImageRequest.Builder(context)
-                                    .data(uri)
-                                    .size(fullDecodePx)
-                                    .allowHardware(false)
-                                    .crossfade(false)
-                                    .build()
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxWidth().wrapContentHeight().align(Alignment.Center),
-                            contentScale = ContentScale.Fit,
-                            alpha = 1f
-                        )
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = rememberAsyncImagePainter(
+                                    model = ImageRequest.Builder(context)
+                                        .data(uri)
+                                        .size(fullDecodePx)
+                                        .allowHardware(false)
+                                        .crossfade(false)
+                                        .build()
+                                ),
+                                contentDescription = null,
+                                // 【V9.35】四周羽化：白底方封面的硬边（尤其底边那条分割线）直接怼在
+                                // 灰绿虚化背景上割裂感很强。用 DstIn 渐变遮罩把封面四边柔和扣成透明，
+                                // 让白底自然溶进下方同图虚化背景 —— 分割线消失、上下连成一张图。
+                                // Offscreen 隔离：遮罩只作用于封面本身，不伤背后虚化层。
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentHeight()
+                                    .align(Alignment.Center)
+                                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                    .drawWithContent {
+                                        val w = size.width
+                                        val h = size.height
+                                        val topBand = h * 0.09f
+                                        val botBand = h * 0.24f   // 底边过渡最宽，重点消分割线
+                                        val sideBand = w * 0.05f
+                                        drawContent()
+                                        // 上：透明→实
+                                        drawRect(
+                                            brush = Brush.verticalGradient(
+                                                0f to Color.Transparent, topBand / h to Color.Black, 1f to Color.Black
+                                            ),
+                                            blendMode = BlendMode.DstIn
+                                        )
+                                        // 下：实→透明（分割线处）
+                                        drawRect(
+                                            brush = Brush.verticalGradient(
+                                                0f to Color.Black, (1f - botBand / h) to Color.Black, 1f to Color.Transparent
+                                            ),
+                                            blendMode = BlendMode.DstIn
+                                        )
+                                        // 左：透明→实
+                                        drawRect(
+                                            brush = Brush.horizontalGradient(
+                                                0f to Color.Transparent, sideBand / w to Color.Black, 1f to Color.Black
+                                            ),
+                                            blendMode = BlendMode.DstIn
+                                        )
+                                        // 右：实→透明
+                                        drawRect(
+                                            brush = Brush.horizontalGradient(
+                                                0f to Color.Black, (1f - sideBand / w) to Color.Black, 1f to Color.Transparent
+                                            ),
+                                            blendMode = BlendMode.DstIn
+                                        )
+                                    },
+                                contentScale = ContentScale.Fit,
+                                alpha = 1f
+                            )
+                        }
                     }
                 }
             // 氛围渐变：沉浸模式只压底部护住文字、顶部留给封面自由晕开（无边界）；普通模式上下柔和压暗

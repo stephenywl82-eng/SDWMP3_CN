@@ -1,6 +1,10 @@
 # 更新日志 Changelog
 
-> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.44 / versionCode 960）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.45 / versionCode 961）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+
+## 9.45 (2026-11-26)
+
+- 修复 M4A 封面写入 OOM 崩溃：9.44 的 `embedM4aStream` 用 `file.readBytes()` 把整首歌读进内存、再开等大 `ByteArrayOutputStream`，221MB 的 m4a 直接撞穿 256MB 堆上限崩溃（`OutOfMemoryError`）。改为流式：只把 moov atom（几十 KB）读进内存重建 cover，音频数据用 64KB 缓冲在文件层面分段复制（`copyRange`），内存占用与歌曲总大小无关；moov 设 64MB 上限仅防损坏文件；捕获 OOM 转为友好失败不影响批量。临时文件 + 原子替换不变，失败原文件零改动。
 
 ## 9.44 (2026-11-25)
 

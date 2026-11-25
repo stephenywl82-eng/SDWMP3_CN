@@ -29,8 +29,8 @@ android {
         applicationId = "com.sdw.music.player.cn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 960
-        versionName = "9.44"   // 【V9.44 M4A封面写入】封面工具新增 M4A/MP4 支持(moov→udta→meta→ilst→covr atom写入)，临时文件+原子替换保证失败不损原文件；含V9.43三行歌词下移。
+        versionCode = 961
+        versionName = "9.45"   // 【V9.45 修复M4A写入OOM】embedM4aStream 改为流式：只把moov atom读进内存，音频数据64KB缓冲流式复制，内存占用与歌曲大小无关，修复221MB歌曲导致的OutOfMemoryError崩溃。
         // 【V9.27 歌曲信息】长按菜单/三点菜单新增「歌曲信息」入口，展示歌名/歌手/专辑/时长/格式/位深/采样率/码率/BPM/调性/流派/文件大小/路径。
         // 【V9.26 歌曲行尾三点菜单】主界面列表行时长右侧新增三点按钮，点击弹出与长按相同的操作面板（加入歌单/删除/Lyrico 编辑），把隐藏手势变成显式入口。
         // 【V9.25 长按菜单模糊背景】AddToPlaylistSheet 弹出时用 API31+ 窗口级 setBackgroundBlurRadius 把背后主界面虚化成毛玻璃；低版本保留原 scrim。

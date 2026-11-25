@@ -365,7 +365,9 @@ object AudioCoverEmbedder {
     // 用临时文件 + 原子替换：任何一步失败都保留原文件不动，绝不损坏曲库。
     // meta 是 FullBox，子 atom 从 header+4(version/flags) 开始，解析时需跳过。
     // ============================================================
-    private const val MAX_M4A_BYTES = 220L * 1024 * 1024 // 单曲上限 220MB，超出直接拒绝避免 OOM
+    // 【V9.45】只把 moov atom 读进内存（正常几十 KB），音频数据流式复制。
+    // moov 上限 64MB 仅防损坏/恶意文件，与歌曲总大小无关——221MB 的歌也不会 OOM。
+    private const val MAX_MOOV_BYTES = 64 * 1024 * 1024
 
     private data class Mp4Atom(val type: String, val start: Int, val size: Int, val headerSize: Int) {
         val end: Int get() = start + size
@@ -494,38 +496,93 @@ object AudioCoverEmbedder {
         return mp4Box("moov", body.toByteArray())
     }
 
+    /**
+     * 【V9.45 流式重写】只把 moov atom 读进内存（几 KB~几十 KB），音频数据在文件层面
+     * 以 64KB 缓冲流式复制。内存占用与歌曲总大小无关，221MB 的歌也不会 OOM。
+     * 临时文件 + 原子替换：任何异常都保留原文件。
+     */
     private fun embedM4aStream(file: File, coverBytes: ByteArray): EmbedResult {
-        if (file.length() > MAX_M4A_BYTES)
-            return EmbedResult.Failure("M4A too large: ${file.length() / 1048576}MB")
-        val data = try {
-            file.readBytes()
-        } catch (e: Exception) {
-            return EmbedResult.Failure("Read M4A failed: ${e.message}")
-        }
-        if (data.size < 16) return EmbedResult.Failure("M4A too small")
-        val top = parseMp4Boxes(data, 0, data.size)
-        val moov = top.firstOrNull { it.type == "moov" }
-            ?: return EmbedResult.Failure("M4A: no moov atom")
-        val newMoov = replaceCovrInMoov(data, moov, buildMp4CovrAtom(coverBytes))
-            ?: return EmbedResult.Failure("M4A: malformed atom tree")
+        val raf = RandomAccessFile(file, "r")
+        try {
+            val total = raf.length()
+            if (total < 16) return EmbedResult.Failure("M4A too small")
 
-        val out = ByteArrayOutputStream(data.size + newMoov.size + 1024)
-        out.write(data, 0, moov.start)
-        out.write(newMoov)
-        out.write(data, moov.end, data.size - moov.end)
+            // 1) 只扫描顶层 atom 头（每次读 16 字节），定位 moov，不读音频数据
+            var pos = 0L
+            var moovStart = -1L
+            var moovEnd = -1L
+            val head = ByteArray(16)
+            while (pos + 8 <= total) {
+                raf.seek(pos)
+                raf.readFully(head, 0, 8)
+                var size = u32(head, 0)
+                var headerSize = 8
+                if (size == 1L) {
+                    if (pos + 16 > total) break
+                    raf.readFully(head, 8, 8)
+                    var ext = 0L
+                    for (k in 0 until 8) ext = (ext shl 8) or (head[8 + k].toLong() and 0xFF)
+                    size = ext
+                    headerSize = 16
+                } else if (size == 0L) {
+                    size = total - pos
+                }
+                if (size < headerSize || pos + size > total) break
+                val type = String(head, 4, 4, StandardCharsets.US_ASCII)
+                if (type == "moov" && size <= MAX_MOOV_BYTES) {
+                    moovStart = pos
+                    moovEnd = pos + size
+                }
+                pos += size
+            }
+            if (moovStart < 0) return EmbedResult.Failure("M4A: no usable moov atom")
 
-        val temp = File(file.absolutePath + ".tmp")
-        return try {
-            FileOutputStream(temp).use { it.write(out.toByteArray()) }
+            // 2) 只把 moov 读进内存并重建 atom 树
+            raf.seek(moovStart)
+            val moovBytes = ByteArray((moovEnd - moovStart).toInt())
+            raf.readFully(moovBytes)
+            val moovAtom = Mp4Atom("moov", 0, moovBytes.size, 8)
+            val newMoov = replaceCovrInMoov(moovBytes, moovAtom, buildMp4CovrAtom(coverBytes))
+                ?: return EmbedResult.Failure("M4A: malformed atom tree")
+
+            // 3) 流式写临时文件：[0,moovStart) + 新moov + [moovEnd,total)
+            //    用 64KB 缓冲分段复制音频，全程不把整首歌载入内存
+            val temp = File(file.absolutePath + ".tmp")
+            try {
+                FileOutputStream(temp).use { out ->
+                    copyRange(raf, out, 0L, moovStart)
+                    out.write(newMoov)
+                    copyRange(raf, out, moovEnd, total)
+                }
+            } catch (e: Exception) {
+                temp.delete()
+                return EmbedResult.Failure("Write M4A failed: ${e.message}")
+            }
             if (!temp.renameTo(file)) {
                 temp.delete()
-                EmbedResult.Failure("Failed to replace M4A file")
-            } else {
-                EmbedResult.Success
+                return EmbedResult.Failure("Failed to replace M4A file")
             }
+            return EmbedResult.Success
+        } catch (e: OutOfMemoryError) {
+            return EmbedResult.Failure("M4A: out of memory (moov too large)")
         } catch (e: Exception) {
-            temp.delete()
-            EmbedResult.Failure("Write M4A failed: ${e.message}")
+            return EmbedResult.Failure("M4A failed: ${e.message}")
+        } finally {
+            try { raf.close() } catch (_: Exception) {}
+        }
+    }
+
+    /** 把 raf 的 [start,end) 区间以 64KB 缓冲流式写出，内存恒定。 */
+    private fun copyRange(raf: RandomAccessFile, out: FileOutputStream, start: Long, end: Long) {
+        if (start >= end) return
+        raf.seek(start)
+        val buf = ByteArray(65536)
+        var left = end - start
+        while (left > 0) {
+            val n = raf.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+            if (n <= 0) break
+            out.write(buf, 0, n)
+            left -= n
         }
     }
 }

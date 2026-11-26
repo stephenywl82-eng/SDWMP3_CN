@@ -320,7 +320,10 @@ object AudioCoverEmbedder {
     private fun buildId3ApicFrame(imageBytes: ByteArray): ByteArray {
         val mime = "image/jpeg".toByteArray(StandardCharsets.US_ASCII)
         val desc = "".toByteArray(StandardCharsets.US_ASCII)
-        val frameBodySize = 1 + mime.size + 1 + desc.size + imageBytes.size
+        // 【V9.46修复】旧代码 frameBodySize 少算了 picture-type(1) 和 desc 结尾 NUL(1) 共 2 字节：
+        // 实际写入 = 1(encoding) + mime + 1(NUL) + 1(picture type) + desc + 1(NUL) + image。
+        // 播放器按偏小的 size 截断，JPEG 尾部被吃掉 → "Input was incomplete"、封面写不进去。
+        val frameBodySize = 1 + mime.size + 1 + 1 + desc.size + 1 + imageBytes.size
         val bos = ByteArrayOutputStream()
         bos.write("APIC".toByteArray(StandardCharsets.US_ASCII))
         bos.write(ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(frameBodySize).array())
@@ -497,6 +500,79 @@ object AudioCoverEmbedder {
     }
 
     /**
+     * 【V9.46】moov 变大后修正媒体数据块的绝对偏移。
+     * stco/co64 里记录的是「相对文件开头」的绝对偏移。若 moov 位于 mdat 之前，
+     * 插入 covr 使 moov 增大 delta，其后所有 chunk 在文件中的位置整体后移 delta，
+     * 必须把这些偏移 +delta，否则播放器读错位数据 → 无声/杂音/解码错误。
+     *
+     * 只调整 offset >= 旧 moovEnd 的条目：
+     *  - moov 在前(faststart, ftyp→moov→mdat)：chunk 都在 moov 之后 → 全部 +delta ✓
+     *  - moov 在末尾(ftyp→mdat→moov)：chunk 都在 moov 之前 → 一个都不动 ✓
+     * 这样对两种布局都正确，无需事先判断 moov 与 mdat 的相对位置。
+     */
+    private fun shiftMp4ChunkOffsets(moov: ByteArray, moovStart: Long, oldMoovSize: Int, delta: Int) {
+        if (delta == 0) return
+        val oldMoovEnd = moovStart + oldMoovSize
+        // 递归遍历原子树，stco/co64 藏在 trak/mdia/minf/stbl 下
+        fun walk(start: Int, end: Int, depth: Int) {
+            if (depth > 10) return
+            var p = start
+            while (p + 8 <= end) {
+                val size32 = u32(moov, p)
+                var size = size32
+                var header = 8
+                if (size32 == 1L) {
+                    if (p + 16 > end) break
+                    var ext = 0L
+                    for (k in 0 until 8) ext = (ext shl 8) or (moov[p + 8 + k].toLong() and 0xFF)
+                    size = ext
+                    header = 16
+                } else if (size32 == 0L) {
+                    size = (end - p).toLong()
+                }
+                if (size < header || size > Int.MAX_VALUE || p + size > end) break
+                val sz = size.toInt()
+                val type = String(moov, p + 4, 4, StandardCharsets.US_ASCII)
+                when (type) {
+                    "stco", "co64" -> {
+                        // FullBox: header + 4(version/flags) + 4(entry_count) + entries
+                        val body = p + header
+                        if (body + 8 <= p + sz) {
+                            val count = u32(moov, body + 4).toInt()
+                            val entrySize = if (type == "stco") 4 else 8
+                            var e = body + 8
+                            var i = 0
+                            while (i < count && e + entrySize <= p + sz) {
+                                if (type == "stco") {
+                                    val off = u32(moov, e)
+                                    if (off >= oldMoovEnd) {
+                                        val b = be32((off + delta).toInt())
+                                        for (k in 0 until 4) moov[e + k] = b[k]
+                                    }
+                                } else {
+                                    var off = 0L
+                                    for (k in 0 until 8) off = (off shl 8) or (moov[e + k].toLong() and 0xFF)
+                                    if (off >= oldMoovEnd) {
+                                        val nv = off + delta
+                                        for (k in 0 until 8) moov[e + k] = ((nv shr (56 - 8 * k)) and 0xFF).toByte()
+                                    }
+                                }
+                                e += entrySize
+                                i++
+                            }
+                        }
+                    }
+                    "moov", "trak", "mdia", "minf", "stbl", "edts" -> {
+                        walk(p + header, p + sz, depth + 1)
+                    }
+                }
+                p += sz
+            }
+        }
+        walk(0, moov.size, 0)
+    }
+
+    /**
      * 【V9.45 流式重写】只把 moov atom 读进内存（几 KB~几十 KB），音频数据在文件层面
      * 以 64KB 缓冲流式复制。内存占用与歌曲总大小无关，221MB 的歌也不会 OOM。
      * 临时文件 + 原子替换：任何异常都保留原文件。
@@ -544,6 +620,12 @@ object AudioCoverEmbedder {
             val moovAtom = Mp4Atom("moov", 0, moovBytes.size, 8)
             val newMoov = replaceCovrInMoov(moovBytes, moovAtom, buildMp4CovrAtom(coverBytes))
                 ?: return EmbedResult.Failure("M4A: malformed atom tree")
+
+            // 【V9.46修复】moov 在 mdat 之前(faststart)时，插入 covr 让 moov 变大 delta，
+            // 后面所有媒体数据块在文件中的绝对位置后移 delta。stco/co64 记的是文件绝对偏移，
+            // 不同步 += delta 就会指向错位数据 → 音频无声/杂音(AAC 0x4006)、播放失败。
+            // 通用规则：偏移 >= 旧moovEnd 的 chunk 才需要调整（moov 在末尾时全部跳过）。
+            shiftMp4ChunkOffsets(newMoov, moovStart, moovBytes.size, newMoov.size - moovBytes.size)
 
             // 3) 流式写临时文件：[0,moovStart) + 新moov + [moovEnd,total)
             //    用 64KB 缓冲分段复制音频，全程不把整首歌载入内存

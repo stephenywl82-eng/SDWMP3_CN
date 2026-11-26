@@ -1,6 +1,12 @@
 # 更新日志 Changelog
 
-> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.45 / versionCode 961）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.46 / versionCode 962）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+
+## 9.46 (2026-11-26)
+
+- 修复封面写入导致「MP3 写不进封面 / M4A 写入后不能播放」两处数据损坏：
+  - **MP3**：`buildId3ApicFrame` 的 APIC 帧 `frameBodySize` 少算了 picture-type(1) 与 desc 结尾 NUL(1) 共 2 字节。播放器（含系统 MediaProvider）按偏小的 size 读取，JPEG 尾部被截断，报 `Input was incomplete`、封面写进去了却显示不出来。改为 `1+mime+1+1+desc+1+image`，与实际写入字节严格一致。
+  - **M4A**：faststart 布局（`ftyp→moov→mdat`，在线下载的 m4a 多为此类）在 moov 前插入 covr 使 moov 增大 delta，其后 mdat 整体后移 delta，但 `stco/co64` 记录的是文件绝对偏移、未同步更新 → 播放器读到错位数据 → AAC 解码 `0x4006`/`substituting silence`、无声或杂音即「不能播放」。新增 `shiftMp4ChunkOffsets`，把偏移 ≥ 旧 moovEnd 的所有 chunk 同步 +delta（moov 在末尾的布局自动全部跳过，两种布局都正确）。承 9.45 流式防 OOM 与原子替换不变。
 
 ## 9.45 (2026-11-26)
 

@@ -222,8 +222,10 @@ fun CoverEmbedScreen(
         },
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            // 按钮始终显示（有歌即可），点击时若没权限再跳授权
-            if (displayed.isNotEmpty() && !embedAllRunning && !repairRunning) {
+            // 【V9.49修复】底栏原来用 displayed（默认=无封面列表）判空：坏掉的 M4A 是有封面的、
+            // 不在无封面列表里，当用户没有无封面歌曲时整条底栏（含"修复M4A"按钮）直接消失。
+            // 改为只要有可写路径的歌就显示，确保修复入口始终可见。
+            if (songs.any { it.filePath.isNotBlank() } && !embedAllRunning && !repairRunning) {
                 // [P1 · M3 Expressive] 底栏原来是「实色 Surface」——列表滚到下面时是一块死板的
                 // 实色板压在内容上。改成浮起一档的玻璃面板：圆角只取上边两角（贴着屏幕底沿，
                 // 下两角圆了会露出背景缝），fillBoost 拉高让它始终读得清。

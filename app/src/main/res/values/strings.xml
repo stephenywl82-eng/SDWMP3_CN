@@ -497,6 +497,9 @@
     <string name="cover_embed_unsupported">Format not supported yet: %1$s</string>
     <string name="cover_embed_error">Error: %1$s</string>
     <string name="cover_embed_all_result">%1$d done, %2$d errors</string>
+    <string name="cover_embed_repair">Repair M4A</string>
+    <string name="cover_embed_repair_result">Repaired %1$d, healthy %2$d, failed %3$d</string>
+    <string name="cover_embed_repair_running">Repairing…</string>
     <string name="cover_embed_need_storage">Embedding needs All Files Access to write tags</string>
     <string name="cover_embed_grant">Grant</string>
     <string name="playlist_create_new">New Playlist</string>

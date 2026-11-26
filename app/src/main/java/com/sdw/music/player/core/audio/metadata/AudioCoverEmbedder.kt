@@ -27,6 +27,13 @@ object AudioCoverEmbedder {
         ) : EmbedResult()
     }
 
+    // 【V9.48】独立修复结果：区分「修好了/本来就正常/失败」，UI 分别计数提示。
+    sealed class RepairResult {
+        data object Fixed : RepairResult()      // 检测到偏移错位并已修复
+        data object Healthy : RepairResult()    // 偏移正常，无需改动
+        data class Failure(val reason: String) : RepairResult()
+    }
+
     private const val TAG = "CoverEmbed"
 
     // 【V8.107】FLAC 元数据块长度是 24 位字段（单块上限 16MB）。
@@ -513,7 +520,7 @@ object AudioCoverEmbedder {
      * @param moov              待修改 moov（原地改）
      * @param newMdatDataStart  写入后 mdat 数据区的文件绝对起点 = mdatStart + header + delta
      */
-    private fun fixMp4ChunkOffsets(moov: ByteArray, newMdatDataStart: Long) {
+    private fun fixMp4ChunkOffsets(moov: ByteArray, newMdatDataStart: Long): Long {
         data class Entry(val pos: Int, val is64: Boolean)
         val entries = mutableListOf<Entry>()
         var minOff = Long.MAX_VALUE
@@ -562,13 +569,14 @@ object AudioCoverEmbedder {
             }
         }
         collect(0, moov.size, 0)
-        if (entries.isEmpty() || minOff == Long.MAX_VALUE) return
+        if (entries.isEmpty() || minOff == Long.MAX_VALUE) return 0L
 
         val shift = newMdatDataStart - minOff
+        if (shift == 0L) return 0L // 幂等：已对齐，无需改动
         // 安全护栏：shift 必须非负且合理（不超过 256MB），否则放弃修改避免损坏
         if (shift < 0 || shift > 256L * 1024 * 1024) {
             DebugLog.v("CoverEmbed", "fixChunkOffsets SKIP unreasonable shift=$shift minOff=$minOff")
-            return
+            return 0L
         }
         for (en in entries) {
             var cur = if (en.is64) {
@@ -585,6 +593,84 @@ object AudioCoverEmbedder {
             }
         }
         DebugLog.v("CoverEmbed", "fixChunkOffsets faststart entries=${entries.size} minOff=$minOff newStart=$newMdatDataStart shift=$shift")
+        return shift
+    }
+
+    /**
+     * 【V9.48】独立修复已被旧版写坏的 faststart M4A：只修正 stco/co64 偏移，不动封面、不动音频。
+     * 判据：moov 在 mdat 前，且 min(stco) 未对齐到 mdat 数据起点 → 错位。
+     * 幂等：已正常的文件 fixMp4ChunkOffsets 返回 0，直接 Healthy 不写盘。
+     * 只对 m4a 调用；其它格式返回 Failure 让 UI 跳过。
+     */
+    fun repairM4aOffsets(context: Context, filePath: String): RepairResult {
+        val file = File(filePath)
+        if (!file.exists() || !file.canRead()) return RepairResult.Failure("Cannot read")
+        if (!canWriteAudioFile(file)) return RepairResult.Failure("No write permission")
+        val raf = RandomAccessFile(file, "r")
+        try {
+            val total = raf.length()
+            if (total < 16) return RepairResult.Failure("Too small")
+            // 确认是 m4a（ftyp 魔数）
+            val head16 = ByteArray(16)
+            raf.seek(0); raf.readFully(head16, 0, minOf(16, total).toInt())
+            val isM4a = head16.size >= 8 && head16[4] == 0x66.toByte() && head16[5] == 0x74.toByte() &&
+                head16[6] == 0x79.toByte() && head16[7] == 0x70.toByte()
+            if (!isM4a) return RepairResult.Failure("Not M4A")
+
+            // 扫描顶层 atom 定位 moov / mdat
+            var pos = 0L
+            var moovStart = -1L; var moovEnd = -1L
+            var mdatStart = -1L; var mdatHeader = 8
+            val head = ByteArray(16)
+            while (pos + 8 <= total) {
+                raf.seek(pos); raf.readFully(head, 0, 8)
+                var size = u32(head, 0); var headerSize = 8
+                if (size == 1L) {
+                    if (pos + 16 > total) break
+                    raf.readFully(head, 8, 8)
+                    var ext = 0L
+                    for (k in 0 until 8) ext = (ext shl 8) or (head[8 + k].toLong() and 0xFF)
+                    size = ext; headerSize = 16
+                } else if (size == 0L) {
+                    size = total - pos
+                }
+                if (size < headerSize || pos + size > total) break
+                val type = String(head, 4, 4, StandardCharsets.US_ASCII)
+                if (type == "moov" && size <= MAX_MOOV_BYTES) { moovStart = pos; moovEnd = pos + size }
+                if (type == "mdat" && mdatStart < 0) { mdatStart = pos; mdatHeader = headerSize }
+                pos += size
+            }
+            // moov 在末尾的布局不会因写封面错位，直接判健康
+            if (moovStart < 0 || mdatStart < 0 || moovStart > mdatStart) return RepairResult.Healthy
+
+            val moovBytes = ByteArray((moovEnd - moovStart).toInt())
+            raf.seek(moovStart); raf.readFully(moovBytes)
+            val mdatDataStart = mdatStart + mdatHeader
+            val shift = fixMp4ChunkOffsets(moovBytes, mdatDataStart)
+            if (shift == 0L) return RepairResult.Healthy
+
+            // 流式写回：[0,moovStart) + 修正moov + [moovEnd,total)
+            val temp = File(file.absolutePath + ".repair.tmp")
+            try {
+                FileOutputStream(temp).use { out ->
+                    copyRange(raf, out, 0L, moovStart)
+                    out.write(moovBytes)
+                    copyRange(raf, out, moovEnd, total)
+                }
+            } catch (e: Exception) {
+                temp.delete()
+                return RepairResult.Failure("Write failed: ${e.message}")
+            }
+            if (!temp.renameTo(file)) { temp.delete(); return RepairResult.Failure("Replace failed") }
+            DebugLog.v("CoverEmbed", "repairM4aOffsets FIXED ${file.name} shift=$shift")
+            return RepairResult.Fixed
+        } catch (e: OutOfMemoryError) {
+            return RepairResult.Failure("Out of memory")
+        } catch (e: Exception) {
+            return RepairResult.Failure(e.message ?: "Unknown")
+        } finally {
+            try { raf.close() } catch (_: Exception) {}
+        }
     }
 
     /**

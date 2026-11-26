@@ -83,6 +83,9 @@ fun CoverEmbedScreen(
     var embedding by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var embedAllRunning by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf("") }
+    // 【V9.48】一键修复已损坏的 faststart M4A（只修偏移，不动封面/音频）
+    var repairRunning by remember { mutableStateOf(false) }
+    var repairProgress by remember { mutableStateOf("") }
 
     // 首次进入 + 每次 onResume（授权返回）时刷新写权限并重新扫描无封面列表
     fun refreshState() {
@@ -181,6 +184,33 @@ fun CoverEmbedScreen(
         Toast.makeText(context, context.getString(R.string.cover_embed_all_result, done, errors), Toast.LENGTH_LONG).show()
     }
 
+    // 【V9.48】一键修复损坏的 faststart M4A：遍历所有歌曲，只处理 m4a，修 stco 偏移。
+    suspend fun repairAllM4a() {
+        val m4aSongs = songs.filter { s ->
+            val p = s.filePath
+            p.isNotBlank() && (p.substringAfterLast('.').lowercase() in setOf("m4a", "mp4") ||
+                    s.format.equals("m4a", true) || s.format.contains("mp4", true))
+        }
+        var fixed = 0; var healthy = 0; var failed = 0
+        for ((idx, song) in m4aSongs.withIndex()) {
+            repairProgress = "${idx + 1}/${m4aSongs.size}"
+            try {
+                when (withContext(Dispatchers.IO) {
+                    AudioCoverEmbedder.repairM4aOffsets(context, song.filePath)
+                }) {
+                    is AudioCoverEmbedder.RepairResult.Fixed -> fixed++
+                    is AudioCoverEmbedder.RepairResult.Healthy -> healthy++
+                    is AudioCoverEmbedder.RepairResult.Failure -> failed++
+                }
+            } catch (_: Exception) { failed++ }
+        }
+        Toast.makeText(
+            context,
+            context.getString(R.string.cover_embed_repair_result, fixed, healthy, failed),
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
     Scaffold(
         topBar = {
             SDWTopBar(
@@ -193,7 +223,7 @@ fun CoverEmbedScreen(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             // 按钮始终显示（有歌即可），点击时若没权限再跳授权
-            if (displayed.isNotEmpty() && !embedAllRunning) {
+            if (displayed.isNotEmpty() && !embedAllRunning && !repairRunning) {
                 // [P1 · M3 Expressive] 底栏原来是「实色 Surface」——列表滚到下面时是一块死板的
                 // 实色板压在内容上。改成浮起一档的玻璃面板：圆角只取上边两角（贴着屏幕底沿，
                 // 下两角圆了会露出背景缝），fillBoost 拉高让它始终读得清。
@@ -216,6 +246,29 @@ fun CoverEmbedScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
+                        // 【V9.48】修复损坏 M4A：放在一键嵌入左侧，次要操作用描边按钮
+                        OutlinedButton(
+                            onClick = {
+                                if (!hasWriteAccess) {
+                                    openStoragePermission()
+                                } else {
+                                    scope.launch {
+                                        repairRunning = true
+                                        repairProgress = ""
+                                        try {
+                                            repairAllM4a()
+                                        } finally {
+                                            repairRunning = false
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.padding(end = 6.dp)
+                        ) {
+                            Icon(Icons.Default.Build, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.cover_embed_repair))
+                        }
                         Button(
                             onClick = {
                                 if (!hasWriteAccess) {
@@ -326,6 +379,24 @@ fun CoverEmbedScreen(
                 )
                 if (progress.isNotBlank()) {
                     Text(progress, modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            if (repairRunning) {
+                ExpressiveWavyProgress(
+                    fraction = 0f,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    active = true,
+                    indeterminate = true,
+                    showTrack = true,
+                    amplitude = 4.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .padding(horizontal = SDWSpace.Gutter, vertical = 6.dp)
+                )
+                if (repairProgress.isNotBlank()) {
+                    Text(repairProgress, modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
 

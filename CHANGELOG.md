@@ -1,6 +1,14 @@
 # 更新日志 Changelog
 
-> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.46 / versionCode 962）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+> 注：自本条目起 `versionName` 重新对齐到 `build.gradle` 的真实构建号（当前 9.47 / versionCode 963）。下方 9.19 / 9.20 等条目为早期规划口径，代码实际提交以 git log 为准。
+
+## 9.47 (2026-11-26)
+
+- 真正修好「M4A 写封面后无法播放」及连带症状（播放条下方 FLAC/M4A 格式与参数不显示）：
+  - 定位：用户 77MB 的 faststart m4a（`ftyp→moov(1.08MB)→mdat(76.6MB)`）被 9.45/9.46 写封面后，stco 全部指向 moov 内部（`998137 < moovEnd=1087844`）而非 mdat，AAC 数据错位 → 无法播放；MediaExtractor 读不出有效 track → `SongSpecReader` 返回 null → 规格/格式栏空白。
+  - 9.46 的修复有致命漏洞：用「off ≥ 旧 moovEnd」逐条判断再 +delta，对**已被写坏**的文件（stco 已偏小）判断为 false 直接跳过，越修越坏，用户装新版后仍无法播放。
+  - 9.47 改为统一公式 `shift = 写入后 mdat 数据起点 − 当前最小 stco`，对 moov 内所有 stco/co64 整组无差别平移：未损坏文件 shift=delta，已损坏文件连上次漏加的字节（实测 89715，正好等于 covr 大小）一并补回。加 0≤shift≤256MB 安全护栏。
+  - 端到端验证：用用户真实损坏文件复刻修复，4688 个 stco 全部回到 mdat 内（min=1087852=mdat 数据起点），mutagen 正常解析出时长 4789s / mp4a.40.2 / 44.1kHz。
 
 ## 9.46 (2026-11-26)
 

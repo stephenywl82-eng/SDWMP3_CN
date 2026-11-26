@@ -29,8 +29,8 @@ android {
         applicationId = "com.sdw.music.player.cn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 962
-        versionName = "9.46"   // 【V9.46 修复封面写入两处损坏】①MP3: APIC帧size少算2字节致JPEG截断写不进封面; ②M4A: faststart布局(ftyp→moov→mdat)插入covr使moov变大后stco/co64绝对偏移未同步+delta致音频错位无声/杂音(AAC 0x4006)。承9.45流式防OOM。
+        versionCode = 963
+        versionName = "9.47"   // 【V9.47 真正修好M4A封面后无法播放】V9.46的"off>=moovEnd逐条+delta"对已被写坏的文件无效(实测用户77MB faststart m4a: stco=998137被写坏、moovEnd=1087844,判断跳过越修越坏)。改为统一公式 shift=写入后mdat数据起点-最小stco,整组平移:正常文件+delta、已损坏文件连上次少的89715字节一起补回。实测4688个stco全部回到mdat内、mutagen正常解析。附带修复因文件损坏导致的规格/格式(FLAC/M4A参数)不显示。承9.46 MP3 APIC修复。
         // 【V9.27 歌曲信息】长按菜单/三点菜单新增「歌曲信息」入口，展示歌名/歌手/专辑/时长/格式/位深/采样率/码率/BPM/调性/流派/文件大小/路径。
         // 【V9.26 歌曲行尾三点菜单】主界面列表行时长右侧新增三点按钮，点击弹出与长按相同的操作面板（加入歌单/删除/Lyrico 编辑），把隐藏手势变成显式入口。
         // 【V9.25 长按菜单模糊背景】AddToPlaylistSheet 弹出时用 API31+ 窗口级 setBackgroundBlurRadius 把背后主界面虚化成毛玻璃；低版本保留原 scrim。

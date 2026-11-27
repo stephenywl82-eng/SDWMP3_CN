@@ -29,8 +29,8 @@ android {
         applicationId = "com.sdw.music.player.cn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 966
-        versionName = "9.50"   // 【V9.50 修复关闭封面取色背景后播放页灰屏】if(coverColorBgEnabled)块误把整个播放页主体(布局/歌词/控制栏/弹窗)包进去,关闭后主体全不渲染只剩深灰底。把if闭合从sleep区(原1625)前移到背景层结束(1265),背景仍随开关、主体始终显示。
+        versionCode = 967
+        versionName = "9.51"   // 【V9.51 关闭取色背景后封面不显示】V9.50把开关块闭合前移救回主体,但沉浸封面大图仍被埋在开关块+if(bgShownUri)内,关闭后封面一起消失。把bgShownUri/blurFrozen等状态变量与LaunchedEffect移到开关块外始终初始化,把沉浸封面图移出开关块始终显示;开关只控制模糊背景/氛围/墨滴。
         // 【V9.27 歌曲信息】长按菜单/三点菜单新增「歌曲信息」入口，展示歌名/歌手/专辑/时长/格式/位深/采样率/码率/BPM/调性/流派/文件大小/路径。
         // 【V9.26 歌曲行尾三点菜单】主界面列表行时长右侧新增三点按钮，点击弹出与长按相同的操作面板（加入歌单/删除/Lyrico 编辑），把隐藏手势变成显式入口。
         // 【V9.25 长按菜单模糊背景】AddToPlaylistSheet 弹出时用 API31+ 窗口级 setBackgroundBlurRadius 把背后主界面虚化成毛玻璃；低版本保留原 scrim。

@@ -1058,7 +1058,6 @@ fun PlayerScreen(
     } else Modifier
     Box(modifier = Modifier.fillMaxSize().then(blockInputDuringTransition)) {
         // Cover color blurred background
-        if (coverColorBgEnabled) {
             // 【V8.178】直接用外层门控后的 coverUri（原来这里局部重定义了一个没过
             // hasRealCover 判据、也不走预热的遮蔽变量 —— 死链和闪屏都从这来的）。
             // 【V8.142】背景与音频同相的单层过渡：交叉淡化期间背景目标切到 B 轨封面，
@@ -1099,6 +1098,7 @@ fun PlayerScreen(
                     blurFrozen = false
                 }
             }
+        if (coverColorBgEnabled) {
             if (bgShownUri?.isNotBlank() == true) {
                 // 封面模糊背景：小半径模糊保留图案轮廓，高透明度让颜色充分透出
                 // 【V8.5】整体过渡：uri 变化时 Crossfade 600ms 淡入淡出，避免背景瞬切
@@ -1151,6 +1151,35 @@ fun PlayerScreen(
                     // 【V8.142】原先这里的第二层 B 叠加层已删除（见上方 bgTargetUri 注释）：
                     // 单层 Crossfade 即可完成与音频同相的 A→B 过渡，且交接无亮度跳变。
                 }
+            }
+            // 氛围渐变：沉浸模式只压底部护住文字、顶部留给封面自由晕开（无边界）；普通模式上下柔和压暗
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawRect(
+                    // 【V9.33】柔和渐变：顶部轻压护标题/状态栏，中段透明让封面卡片清晰，
+                    // 底部渐变压暗护住歌词、进度、控制键（虚化背景 + 清晰封面卡片的融合效果）。
+                    if (immersivePlayer) Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = 0.22f),
+                        0.14f to Color.Black.copy(alpha = 0.04f),
+                        0.45f to Color.Black.copy(alpha = 0.0f),
+                        0.68f to Color.Black.copy(alpha = 0.12f),
+                        0.85f to Color.Black.copy(alpha = 0.40f),
+                        1.0f to Color.Black.copy(alpha = 0.66f)
+                    ) else Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = 0.60f),
+                        0.20f to Color.Black.copy(alpha = 0.30f),
+                        0.50f to Color.Black.copy(alpha = 0.22f),
+                        0.82f to Color.Black.copy(alpha = 0.35f),
+                        1.0f to Color.Black.copy(alpha = 0.60f)
+                    )
+                )
+            }
+            // 【V8.490】扰动晕开层：低 alpha 墨滴在模糊背景上的静态氛围（V9.20u 去掉漂移，仅 cover_color_bg 开启时叠加）。
+            // 转场进行中冻结它——墨滴漂移极慢（26~44s 周期），转场那几百 ms 里重绘完全是浪费，
+            // 还会和转场抢主线程/合成带宽，直接跳过。
+            if (!blurFrozen) {
+                InkBloomOverlay(accentColor = accentColor)
+            }
+        }
                 // 【V9.34 沉浸满屏封面】在虚化铺底之上，叠一张「完整不裁切」的封面图：
                 // ContentScale.Fit 保证方形/任意比例封面整体可见（不再 Crop 裁成大脸），
                 // 宽度铺满屏、高度按比例，上下留白正好露出下面同图的虚化铺底 → 融合成整屏大图。
@@ -1234,35 +1263,6 @@ fun PlayerScreen(
                         }
                     }
                 }
-            // 氛围渐变：沉浸模式只压底部护住文字、顶部留给封面自由晕开（无边界）；普通模式上下柔和压暗
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawRect(
-                    // 【V9.33】柔和渐变：顶部轻压护标题/状态栏，中段透明让封面卡片清晰，
-                    // 底部渐变压暗护住歌词、进度、控制键（虚化背景 + 清晰封面卡片的融合效果）。
-                    if (immersivePlayer) Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.22f),
-                        0.14f to Color.Black.copy(alpha = 0.04f),
-                        0.45f to Color.Black.copy(alpha = 0.0f),
-                        0.68f to Color.Black.copy(alpha = 0.12f),
-                        0.85f to Color.Black.copy(alpha = 0.40f),
-                        1.0f to Color.Black.copy(alpha = 0.66f)
-                    ) else Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.60f),
-                        0.20f to Color.Black.copy(alpha = 0.30f),
-                        0.50f to Color.Black.copy(alpha = 0.22f),
-                        0.82f to Color.Black.copy(alpha = 0.35f),
-                        1.0f to Color.Black.copy(alpha = 0.60f)
-                    )
-                )
-            }
-            // 【V8.490】扰动晕开层：低 alpha 墨滴在模糊背景上的静态氛围（V9.20u 去掉漂移，仅 cover_color_bg 开启时叠加）。
-            // 转场进行中冻结它——墨滴漂移极慢（26~44s 周期），转场那几百 ms 里重绘完全是浪费，
-            // 还会和转场抢主线程/合成带宽，直接跳过。
-            if (!blurFrozen) {
-                InkBloomOverlay(accentColor = accentColor)
-            }
-        }
-        }
         // 【V8.182 过渡可视化】DJ 交叉淡化进行中：进度 + A/B 两轨电平，过渡结束自动收起
         if (crossfadeInfo.state == com.sdw.music.player.core.audio.playback.MusicService.XfadeUiState.ACTIVE &&
             crossfadeInfo.xfProgress > 0f

@@ -1262,6 +1262,7 @@ fun PlayerScreen(
                 InkBloomOverlay(accentColor = accentColor)
             }
         }
+        }
         // 【V8.182 过渡可视化】DJ 交叉淡化进行中：进度 + A/B 两轨电平，过渡结束自动收起
         if (crossfadeInfo.state == com.sdw.music.player.core.audio.playback.MusicService.XfadeUiState.ACTIVE &&
             crossfadeInfo.xfProgress > 0f
@@ -1622,7 +1623,6 @@ fun PlayerScreen(
                 )
             }
             }
-        }
 
         if (showQueue) {
             // 【V8.250】打开队列时算一次 Automix 预览（接下来怎么接）

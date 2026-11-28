@@ -1184,7 +1184,13 @@ fun PlayerScreen(
                 // ContentScale.Fit 保证方形/任意比例封面整体可见（不再 Crop 裁成大脸），
                 // 宽度铺满屏、高度按比例，上下留白正好露出下面同图的虚化铺底 → 融合成整屏大图。
                 // 转场飞行期间（blurFrozen）不挂这层，避免和共享元素动画抢 GPU。
-                if (immersivePlayer && !blurFrozen) {
+                // 【V9.52 双封面修复】横屏不画这层：LandscapeLayout / FoldableLayout 的右栏
+                // 自己会画一张 PlayerCoverArt（沉浸模式下也可见），竖屏布局则把自身的封面
+                // 设成 alpha(0f) 手势层、只靠这层满屏封面。若横屏也画这层，就会和右栏封面
+                // 叠成两张封面。故横屏跳过、只留布局内那一张。
+                // 例外：Razr 外屏即使被系统判成横屏也走 PortraitLayout（其封面是透明手势层），
+                // 必须保留这层，否则一张封面都没有。
+                if (immersivePlayer && !blurFrozen && (!isLandscape || isRazrOuter)) {
                     Crossfade(
                         targetState = bgShownUri,
                         modifier = Modifier.fillMaxSize(),

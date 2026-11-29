@@ -859,11 +859,45 @@ object CoverArtStore {
         }
     }
 
+    /**
+     * 【V9.56 畸形封面修复】校验字节确实是常见图片格式。
+     * 背景：某些工具（TagLib 等）移除封面后会在容器里留下空壳 covr（free + 0x01 填充），
+     * MediaMetadataRetriever.embeddedPicture 会把这段垃圾当图片字节返回。若不过滤，
+     * 垃圾被存进缓存后 Coil 要么解码失败、要么顶掉旧封面造成"删了还显示"。
+     * 只认真实图片魔数，其余一律判为无封面。
+     */
+    fun isValidImage(bytes: ByteArray): Boolean {
+        if (bytes.size < 12) return false
+        // JPEG: FF D8 FF
+        if (bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()) return true
+        // PNG: 89 50 4E 47 0D 0A 1A 0A
+        if (bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() && bytes[2] == 0x4E.toByte() &&
+            bytes[3] == 0x47.toByte() && bytes[4] == 0x0D.toByte() && bytes[5] == 0x0A.toByte() &&
+            bytes[6] == 0x1A.toByte() && bytes[7] == 0x0A.toByte()) return true
+        // WebP: "RIFF" .... "WEBP"
+        if (bytes[0] == 'R'.toByte() && bytes[1] == 'I'.toByte() && bytes[2] == 'F'.toByte() &&
+            bytes[3] == 'F'.toByte() && bytes[8] == 'W'.toByte() && bytes[9] == 'E'.toByte() &&
+            bytes[10] == 'B'.toByte() && bytes[11] == 'P'.toByte()) return true
+        // GIF: "GIF8"
+        if (bytes[0] == 'G'.toByte() && bytes[1] == 'I'.toByte() && bytes[2] == 'F'.toByte() &&
+            bytes[3] == '8'.toByte()) return true
+        // BMP: "BM"
+        if (bytes[0] == 'B'.toByte() && bytes[1] == 'M'.toByte()) return true
+        return false
+    }
+
     /** URI for an already-cached cover, or null when it has not been extracted yet. */
     fun uriFor(context: Context, key: String): String? {
         return try {
             val file = fileFor(context, key)
             if (!file.isFile || file.length() == 0L) return null
+            // 【V9.56】缓存里可能是旧版本写进去的畸形封面；读文件头校验，无效则删除并当无封面。
+            val head = ByteArray(16)
+            val read = file.inputStream().use { it.read(head) }
+            if (read < 12 || !isValidImage(head)) {
+                file.delete()
+                return null
+            }
             FileProvider.getUriForFile(context, authority(context), file).toString()
         } catch (e: Exception) {
             null
@@ -872,6 +906,8 @@ object CoverArtStore {
 
     /** Persist [bytes] and return its content URI, or null on failure. */
     fun store(context: Context, key: String, bytes: ByteArray): String? {
+        // 【V9.56】拒绝把非图片垃圾写进缓存（畸形 covr 的 free+0x01 填充）。
+        if (!isValidImage(bytes)) return null
         return try {
             // A successful extract supersedes any earlier "no cover" verdict.
             val marker = File(context.filesDir, "$DIR/$key.none")

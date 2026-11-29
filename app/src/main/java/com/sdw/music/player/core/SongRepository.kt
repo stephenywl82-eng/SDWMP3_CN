@@ -498,7 +498,9 @@ object SongRepository {
             android.util.Log.w(TAG, "extractEmbeddedPicture: MediaMetadataRetriever failed: " + e.message)
             null
         }
-        if (bytes == null) {
+        // 【V9.56】MediaMetadataRetriever 对畸形空壳 covr 会返回自由填充垃圾字节。
+        // 不是真实图片就判为无封面：清标记 + 返回 null，让上层把 albumArtUri 清空回退默认封面。
+        if (bytes == null || !CoverArtStore.isValidImage(bytes)) {
             CoverArtStore.markMissing(context, key)
             return null
         }

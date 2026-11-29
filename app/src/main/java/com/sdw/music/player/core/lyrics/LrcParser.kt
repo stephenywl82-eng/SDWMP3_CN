@@ -12,6 +12,10 @@ object LrcParser {
     // 【V8.121】逐字时间戳：行内 <mm:ss.xx> 尖括号标记（增强型 LRC / KRC 导出）
     private val WORD_REGEX = Regex("""<(\d{2}):(\d{2})[.:](\d{2,3})>""")
 
+    // 【V9.59】方括号逐字时间戳（Lyrico 写入的 QRC 风格）：[mm:ss.mmm]词[mm:ss.mmm]词...
+    // 与尖括号逐字语义相同（标记其后文本段的开始时间），只是用方括号；行首第一个标记是整行时间。
+    private val BRACKET_TIME_ONLY = Regex("""\[(\d{2}):(\d{2})[.:](\d{2,3})\]""")
+
     /**
      * 检查文本是否为 LRC 格式
      */
@@ -28,6 +32,14 @@ object LrcParser {
         val lines = mutableListOf<LyricLine>()
 
         lrcContent.lines().forEach { line ->
+            // 【V9.59】方括号逐字（Lyrico QRC 风格）：[mm:ss.mmm]词[mm:ss.mmm]词...
+            // 优先识别；命中则整行作为一个逐字行加入，不再走下面的标准 LRC 逻辑。
+            val bracketWordLine = parseBracketWordLine(line)
+            if (bracketWordLine != null) {
+                lines.add(bracketWordLine)
+                return@forEach
+            }
+
             // 【Steven 建议】支持同一行多时间标签（如 [00:00.00][01:30.00]副歌）
             val matches = LRC_REGEX.findAll(line)
             val timeStamps = mutableListOf<Long>()
@@ -53,6 +65,45 @@ object LrcParser {
         }
 
         return lines.sortedBy { it.timeMs }
+    }
+
+    /**
+     * 【V9.59】解析方括号逐字行 [mm:ss.mmm]词[mm:ss.mmm]词...（Lyrico 写入的 QRC 风格）。
+     *
+     * 与"同一行多时间戳共享文本"([00:00.00][01:30.00]副歌) 的区分：
+     * 逐字行每个时间戳后面都紧跟非空文本（词），最后一段文本归属最后一个时间戳。
+     * 共享文本行除最后一个时间戳外，其余时间戳后面都是空（紧挨着下一个 `[`）。
+     *
+     * 返回 null 表示不是逐字行，交给标准 LRC 逻辑处理。
+     */
+    private fun parseBracketWordLine(line: String): LyricLine? {
+        val marks = BRACKET_TIME_ONLY.findAll(line).toList()
+        if (marks.size < 2) return null // 单个时间戳：普通行
+
+        // 逐字行要求：至少有两个"时间戳后有非空文本"的段。
+        // 若只有一个段有文本（其余时间戳都紧挨着下一个 `[`），是共享文本行，返回 null。
+        data class Seg(val timeMs: Long, val text: String)
+        val segs = mutableListOf<Seg>()
+        for (i in marks.indices) {
+            val (mm, ss, ms) = marks[i].destructured
+            val timeMs = mm.toLong() * 60_000 + ss.toLong() * 1000 +
+                         (if (ms.length == 2) ms.toLong() * 10 else ms.toLong())
+            val segStart = marks[i].range.last + 1
+            val segEnd = if (i + 1 < marks.size) marks[i + 1].range.first else line.length
+            // 【V8.127】不 trim：逐字歌词的词间空格需原样保留，joinToString("") 才能还原整句。
+            // 判空用 isNotBlank()，但存储用原文（含空格）。
+            val segText = line.substring(segStart, segEnd)
+            segs.add(Seg(timeMs, segText))
+        }
+        val textSegCount = segs.count { it.text.isNotBlank() }
+        if (textSegCount < 2) return null // 共享文本行 / 无词，走标准逻辑
+
+        // 只有带文本的段构成逐字词序列；空段（纯空格）跳过。
+        val words = segs.filter { it.text.isNotBlank() }
+            .map { LyricWord(it.timeMs, it.text) }
+        val displayText = words.joinToString("") { it.text }
+        val lineStartMs = words.first().timeMs
+        return LyricLine(lineStartMs, displayText, null, words)
     }
 
     /**

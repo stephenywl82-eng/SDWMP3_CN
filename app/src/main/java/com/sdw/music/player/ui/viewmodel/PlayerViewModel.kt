@@ -733,6 +733,37 @@ class PlayerViewModel @Inject constructor(
                         coverColorsSource = null
                     ) }
                 }
+
+                // 【V9.58】③ 歌词：Lyrico 外部编辑保存歌词后，旧代码只刷元数据和封面，
+                //    从未重新加载歌词 -> 播放页三行歌词/全屏歌词仍显示旧的(空)，
+                //    即使用户在 Lyrico 里写好并保存了逐字 LRC 也不显示。
+                //    这里在编辑返回后重新加载这首歌词：
+                //    a) extras 带回 LYRICS 时直接采用（最快、最准）；
+                //    b) 否则清掉该曲歌词缓存，走 autoMatch 从被改写文件重新读内嵌 LYRICS tag
+                //       （loadEmbedded 第 0 步，FLAC 走 flacReadLyrics，已支持逐字 LRC）。
+                //    仅当编辑的是当前播放歌曲时才更新 currentLyrics，避免切歌串词。
+                try {
+                    val repo = LyricRepository.getInstance(getApplication())
+                    val editedLyrics = extras?.getString(LyricoResultExtras.LYRICS)?.takeIf { it.isNotBlank() }
+                    val newLyrics: String? = if (editedLyrics != null) {
+                        editedLyrics
+                    } else {
+                        // 按 id 取到当前曲库里这一首（fresh 可能已 replaceSong），清缓存后重读内嵌。
+                        val song = connection.songList.value.find { it.id == songId }
+                            ?: SongRepository.readSingleSong(ctx, fp, songId)
+                        if (song != null) {
+                            repo.clearCacheKey(song.title, song.artist, song.duration)
+                            repo.autoMatch(song)?.getBestLyrics()
+                        } else null
+                    }
+                    val isCurrent = _state.value.currentSongId == songId
+                    if (isCurrent && newLyrics != null) {
+                        _state.update { s -> s.copy(currentLyrics = newLyrics) }
+                        android.util.Log.d("PlayerViewModel", "V9.58 编辑返回后歌词已刷新: len=${newLyrics.length}")
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.w("PlayerViewModel", "V9.58 refresh lyrics after edit failed", e)
+                }
                 try { MusicService.instance?.refreshMetadata() } catch (_: Exception) {}
             } catch (e: Exception) {
                 android.util.Log.w("PlayerViewModel", "onExternalTagEditReturned failed", e)

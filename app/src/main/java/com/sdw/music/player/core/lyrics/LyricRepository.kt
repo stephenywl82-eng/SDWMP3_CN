@@ -717,6 +717,17 @@ class LyricRepository private constructor(
         localFileIndex.clear()
         Log.d(TAG, "🧹 缓存已清除")
     }
+
+    /**
+     * 【V9.58】只清掉单曲的歌词内存缓存（key 与 autoMatch 一致）。
+     * 外部编辑器改写歌词文件后调用，让 autoMatch 重新从被改写文件读内嵌 LYRICS，
+     * 而不清掉其它歌曲的缓存（避免整库歌词重新网络匹配）。
+     */
+    fun clearCacheKey(title: String, artist: String, duration: Long) {
+        synchronized(cacheLock) {
+            lyricsCache.remove("${title}_${artist}_${duration}")
+        }
+    }
     
     /**
      * 预加载LocalLyrics索引

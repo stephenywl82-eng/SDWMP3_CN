@@ -900,6 +900,10 @@ class PlayerViewModel @Inject constructor(
         var songArtist = ""
         var songAlbum = ""
         var songDuration = 0L
+        // 【V9.60】外部 app（如 Lyrico）用 MediaStore content URI 调起播放时，取 album_id
+        // 构造专辑封面 URI。原代码把 albumArtUri 写死为空 -> 播放页无封面；且 path 是
+        // content:// 字符串、读不了内嵌封面。这里至少让封面走系统 albumart 正常显示。
+        var artUri = ""
         if (uri.scheme == "content") {
             try {
                 val cursor = ctx.contentResolver.query(uri, null, null, null, null)
@@ -909,10 +913,15 @@ class PlayerViewModel @Inject constructor(
                         val artistIdx = c.getColumnIndex(android.provider.MediaStore.Audio.Media.ARTIST)
                         val albumIdx = c.getColumnIndex(android.provider.MediaStore.Audio.Media.ALBUM)
                         val durationIdx = c.getColumnIndex(android.provider.MediaStore.Audio.Media.DURATION)
+                        val albumIdIdx = c.getColumnIndex(android.provider.MediaStore.Audio.Media.ALBUM_ID)
                         if (titleIdx >= 0 && songTitle.isBlank()) songTitle = c.getString(titleIdx) ?: ""
                         if (artistIdx >= 0) songArtist = c.getString(artistIdx) ?: ""
                         if (albumIdx >= 0) songAlbum = c.getString(albumIdx) ?: ""
                         if (durationIdx >= 0) songDuration = c.getLong(durationIdx)
+                        if (albumIdIdx >= 0) {
+                            val aid = c.getLong(albumIdIdx)
+                            if (aid > 0L) artUri = "content://media/external/audio/albumart/$aid"
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -933,7 +942,8 @@ class PlayerViewModel @Inject constructor(
             album = SongRepository.sanitizeAlbum(songAlbum),
             duration = songDuration,
             path = resolvedPath,
-            albumArtUri = "",
+            // 【V9.60】用查到的 albumart URI（外部 content URI 调起时不再留空 → 播放页有封面）
+            albumArtUri = artUri,
             filePath = resolvedPath
         )
     }

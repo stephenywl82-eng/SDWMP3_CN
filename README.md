@@ -1,7 +1,7 @@
 # Moto Music Premium（中文版 / 多语言）
 
 > Android 高保真本地无损音乐播放器，主打 **USB DAC 独占直通** 的 Bit-Perfect 输出。
-> 当前构建版本 **9.22**（versionCode 938）。
+> 当前推荐构建为 **v9.60**（详见 `releases/README.md` 与 `SDWMP3_CN_音频链_v9.60_20261130/`）；仓库内 `versionName` 字符串仍为历史值（未随修复更新，仅换 native so 与少量 Kotlin，不需改版本号）。
 
 ## 定位
 
@@ -16,10 +16,10 @@
 | 项目 | 值 |
 |------|------|
 | `applicationId` | `com.sdw.music.player.cn` |
-| `versionName` / `versionCode` | 9.22 / 938 |
+| `versionName` / `versionCode` | 9.22 / 938（字符串未随修复更新；推荐产物 v9.60，见 `releases/`） |
 | `minSdk` / `targetSdk` / `compileSdk` | 24 / 35 / 37 |
 | 语言 | 9 种（10 个 locale：简中、繁中、English、Español、日本語、한국어、Français、Português、हिन्दी） |
-| 模块 | `:app`（主工程，131 个 Kotlin 文件）、`:analyzer`（音频分析） |
+| 模块 | `:app`（主工程，约 188 个 Kotlin 文件）、`:analyzer`（音频分析） |
 | 播放核心 | 自研 native 引擎（`liboboe_bridge.so`），**已彻底移除 ExoPlayer** |
 | UI | Jetpack Compose + Material You + MVI + Hilt + StateFlow |
 | 媒体框架 | Media3 `MediaSessionService`（`MusicService`） |
@@ -168,10 +168,16 @@ MVI + Hilt DI + StateFlow + Media3 MediaSession。
 
 ## 版本与更新日志
 
-- 当前：`versionName` 9.22 / `versionCode` 938
+- 仓库 `versionName` / `versionCode`：9.22 / 938（字符串未随后续修复更新）；实际推荐产物见 `releases/`（v9.60），git log 有逐次修复记录。
 - 完整更新记录见 **`CHANGELOG.md`**（最新见 9.22，8.2 及更早同样收录）。其中几个值得注意的节点：
 
-  - **9.22（当前构建版本）**：重采样滤波器升级（Blackman 33 抽头 → Kaiser 85 抽头，对标 reTONE 的 86 taps，思路来自其公开技术资料）。小比例换算（44.1→48）提升有限，大比例换算优势更明显；新增独立 Kaiser 多相+半带模块 `retone_src.c/.h` 供后续复用；重采样留 1dB headroom 防削波。
+  - **v9.60**：外部 app（Lyrico 等）以 MediaStore content URI 调起播放时封面空白 —— `buildSongFromUri` 原来把 `albumArtUri` 写死为空，改为从 `ALBUM_ID` 构造 albumart URI。
+  - **v9.59**：QRC 方括号逐字歌词 `[mm:ss.mmm]词…` 解析错乱 —— `LrcParser` 新增方括号逐字识别，兼容 Lyrico 写入格式。
+  - **v9.58**：Lyrico 编辑保存歌词后播放页不刷新 —— 编辑返回后重新加载内嵌歌词。
+  - **v9.56**：畸形空壳 covr 被当封面显示 —— 封面字节加魔数校验（JPEG/PNG/WebP/GIF/BMP）。
+  - **v9.55**（native so）：单声道音频变快变尖（ch=1 上混为立体声）；配套 v9.53/9.54 的 48k/跨采样率切歌变快修复。音频链详情见 `SDWMP3_CN_音频链_v9.60_20261130/音频链说明.md`。
+  - **v9.52**：横屏沉浸模式双封面修复。
+  - **9.22**：重采样滤波器升级（Blackman 33 抽头 → Kaiser 85 抽头，对标 reTONE 的 86 taps，思路来自其公开技术资料）。小比例换算（44.1→48）提升有限，大比例换算优势更明显；新增独立 Kaiser 多相+半带模块 `retone_src.c/.h` 供后续复用；重采样留 1dB headroom 防削波。
   - **9.21**：3D 封面流（Cover Flow 立体 CD 盒子 + 走廊透视）、播放时常亮（window 引用计数，播放页/全屏歌词页共用）、oboe 交叉淡化落点音量台阶修复（B 轨 preGain 平滑爬坡，不再「音量一下大一下」）
   - **9.19**：HRIR 空间化（真·双耳环绕，实测 HRIR 替换 DTS）、core/audio 分包重构、死代码清理
   - **9.01**：修复切歌时的两声"哒"（B 进场 23ms 音频坑 / A 退场 7% 变速弹回）

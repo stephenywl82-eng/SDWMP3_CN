@@ -1,7 +1,7 @@
 # Moto Music Premium（中文版 / 多语言）
 
 > Android 高保真本地无损音乐播放器，主打 **USB DAC 独占直通** 的 Bit-Perfect 输出。
-> 当前推荐构建为 **v9.60**（详见 `releases/README.md` 与 `SDWMP3_CN_音频链_v9.60_20261130/`）；仓库内 `versionName` 字符串仍为历史值（未随修复更新，仅换 native so 与少量 Kotlin，不需改版本号）。
+> 当前推荐安装 **`releases/apks/SDWMP4_R8磁带滤镜降噪版_v9.93_vc1000_20261202.apk`**（R8 混淆正式版，磁带滤镜 + 歌词/电平灯/多语言全套最新改动，versionCode 1000 / versionName 9.93，详见「版本与更新日志」与 `releases/README.md`）。上一代正式版 v9.60 仍保留作回退。
 
 ## 定位
 
@@ -16,7 +16,7 @@
 | 项目 | 值 |
 |------|------|
 | `applicationId` | `com.sdw.music.player.cn` |
-| `versionName` / `versionCode` | 9.22 / 938（字符串未随修复更新；推荐产物 v9.60，见 `releases/`） |
+| `versionName` / `versionCode` | 9.93 / 1000（推荐产物 v9.93 R8 版，见 `releases/apks/`） |
 | `minSdk` / `targetSdk` / `compileSdk` | 24 / 35 / 37 |
 | 语言 | 9 种（10 个 locale：简中、繁中、English、Español、日本語、한국어、Français、Português、हिन्दी） |
 | 模块 | `:app`（主工程，约 188 个 Kotlin 文件）、`:analyzer`（音频分析） |
@@ -168,9 +168,19 @@ MVI + Hilt DI + StateFlow + Media3 MediaSession。
 
 ## 版本与更新日志
 
-- 仓库 `versionName` / `versionCode`：9.22 / 938（字符串未随后续修复更新）；实际推荐产物见 `releases/`（v9.60），git log 有逐次修复记录。
+- **当前推荐安装**：`releases/apks/SDWMP4_R8磁带滤镜降噪版_v9.93_vc1000_20261202.apk`（11MB，R8 混淆正式版，versionCode 1000 / versionName 9.93，debug keystore 签名，v2 签名已验证，真机安装无崩溃）。R8 后 8 个磁带 JNI native 方法经 dex + so 符号双重确认原名保留。上一代 v9.60 正式版保留作回退。
+- 仓库 `versionName` / `versionCode`：9.93 / 1000（已随修复更新）；git log 有逐次修复记录。
 - 完整更新记录见 **`CHANGELOG.md`**（最新见 9.22，8.2 及更早同样收录）。其中几个值得注意的节点：
 
+  - **v9.93**：磁饱和默认过高导致噪音 —— native `drive=1+sat×3`，sat 越高 tanh 削波越重、谐波失真像噪音；三档预设 sat 从 0.18/0.30/0.45 降到 0.05/0.08/0.12（drive 2.35→1.36），自定义默认 0.16→0.08，参数迁移 v4 强制刷新旧值。不动 so。
+  - **v9.92**：歌词屏智能显示 —— 能完整放下就静态居中不裁切，超长才跑马灯滚动；段间空格收紧、去右端暗角。
+  - **v9.90**：复古电平灯按低音节拍跳 —— 低频段能量加权 RMS + 快起慢落包络 + 峰值保持，L/R 独立；不动 so。
+  - **v9.89**：磁带页多语言补全 —— 滤镜开关按钮、三种磁带类型名、插入封面占位全走 `stringResource`，10 个语言文件补齐。
+  - **v9.87**：切歌动画去掉倾斜/透视改纯垂直；歌词改复古 LED 跑马灯无缝循环；R8 版已出。
+  - **v9.78–v9.86**：卡带 1:1 实物几何复刻（双卷轴窗 + 封面标签 + 磁头开口 + 定位孔）、机械琴键、全屏沉浸、后台返回恢复磁带页、切歌抽出/放入动画；根治后台切回齿轮转速变慢。
+  - **v9.73–v9.77**：VU 表替换为复古 LED 电平灯（直接对接音频诊断 `readBandLevels`，[21]/[22] 为 L/R RMS、[16] 为低频能量）。
+  - **v9.68–v9.72**：根治开启滤镜后全是白噪音没歌声 —— 根因是 `g_tapeEnabled` 加入 `dspHasActiveEffects()` 连带激活默认开着的 DTS/EQ/限幅等未初始化节点；改为磁带滤镜完全独立 output 段，绝不碰复杂 DSP 链。
+  - **v9.61–v9.67**：新增磁带滤镜（低通 + 底噪 + wow/flutter + 磁饱和），默认关闭、旁路不影响原音链；独立磁带机页面（双卷轴、VU/LED、磁带类型预设、BYPASS、参数滑块、播放控制）；修正 JNI `extern "C"` 符号导出与 R8 keep。
   - **v9.60**：外部 app（Lyrico 等）以 MediaStore content URI 调起播放时封面空白 —— `buildSongFromUri` 原来把 `albumArtUri` 写死为空，改为从 `ALBUM_ID` 构造 albumart URI。
   - **v9.59**：QRC 方括号逐字歌词 `[mm:ss.mmm]词…` 解析错乱 —— `LrcParser` 新增方括号逐字识别，兼容 Lyrico 写入格式。
   - **v9.58**：Lyrico 编辑保存歌词后播放页不刷新 —— 编辑返回后重新加载内嵌歌词。

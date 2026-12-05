@@ -226,6 +226,8 @@ object EqualizerManager {
      * 应用 EQ 预设（自动适配 Android Equalizer / Oboe DSP）
      */
     fun applyPreset(presetId: String, context: Context) {
+        // 【V13.0】用户手动调 EQ → 自动调音层让位（下次切歌不再覆盖）
+        com.sdw.music.player.core.audio.dsp.AutoDspEngine.markManualOverride(context)
         // 【V8.3】DAC 独占模式：5 段品牌预设路由到 USB DAC 原生 DSP
         // （此前缺失 DAC 分支，isOboeMode 在 DAC 模式常为 false → 落到 Android
         //  系统 Equalizer，对 USB 独占 bit-perfect 链路无效，故「切换没效果」）。
@@ -341,6 +343,8 @@ object EqualizerManager {
      * @return true 成功, false 不适用（非 Oboe 或无匹配预设）
      */
     fun applyAutoEqPreset(presetName: String, context: Context): Boolean {
+        // 【V13.0】用户手动选 AutoEQ 型号 → 自动调音层让位
+        com.sdw.music.player.core.audio.dsp.AutoDspEngine.markManualOverride(context)
         val preset = AutoEqPresetManager.findByName(presetName) ?: run {
             Log.w(TAG, "AutoEQ preset not found: $presetName")
             return false
@@ -373,6 +377,7 @@ object EqualizerManager {
 
     /** 清除 AutoEQ，恢复默认 DSP */
     fun clearAutoEq(context: Context) {
+        com.sdw.music.player.core.audio.dsp.AutoDspEngine.markManualOverride(context)
         val svc = MusicService.instance ?: return
         if (svc.isDacActive()) {
             svc.resetAutoEq()

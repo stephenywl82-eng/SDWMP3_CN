@@ -3119,6 +3119,14 @@ private var xfadeBChorusMs = -1L
                                 .onFailure { android.util.Log.w("MusicService", "norm refresh: ${it.message}") }
                         }
                     }
+                    // 【V13.0 自动调音】切歌时按当前设备重算 EQ。DAC 独占也要匹配型号，
+                    // 所以放在 isClaimed 判断之外；matchPreset 首次解析 assets，走后台协程。
+                    if (svc != null) {
+                        svc.analysisScope.launch {
+                            runCatching { svc.refreshAutoDsp() }
+                                .onFailure { android.util.Log.w("MusicService", "autoDsp refresh: ${it.message}") }
+                        }
+                    }
                 }
                 // 【V8.386】DJ 模式预热能量包络 + 尾奏/Drop（纯 Kotlin，不建 MediaCodec）。
                 // 不预热的话，切歌热路径永远拿不到包络，V8.386 的两条路全是死代码。
@@ -5201,6 +5209,51 @@ private var xfadeBChorusMs = -1L
             oboeDirectPlayer?.setAutoEq10Band(gainsDb, freqsHz, qValues, filterTypes, preampDb)
         }
     }
+
+    /**
+     * 【V13.0 自动调音】按当前输出设备重算并下发自动 EQ。
+     * 手动调过 EQ（auto_dsp.manual_override=true）时让位：清掉自动曲线，不覆盖用户设置。
+     * 纯计算 + native setter，无 IO，可在切歌观察器里直接调。
+     */
+    fun refreshAutoDsp() {
+        val ctx = this
+        if (!com.sdw.music.player.core.audio.dsp.AutoDspEngine.enabled(ctx)
+            || com.sdw.music.player.core.audio.dsp.AutoDspEngine.isPaused(ctx)) {
+            return
+        }
+        val r = com.sdw.music.player.core.audio.dsp.AutoDspEngine.compute(ctx)
+        applyAutoEq(r.gainsDb, r.freqsHz, r.qValues, r.filterTypes, r.preampDb)
+        android.util.Log.i(TAG, "AutoDsp: ${r.reason} gains=${r.gainsDb.joinToString { "%.1f".format(it) }} preamp=${"%.1f".format(r.preampDb)}dB")
+    }
+
+    /** 设置页开关切换：即时生效。开→立刻算并下发；关→清掉自动曲线回到用户原 EQ。 */
+    fun setAutoDspEnabled(on: Boolean) {
+        com.sdw.music.player.core.audio.dsp.AutoDspEngine.setEnabled(this, on)
+        if (on) {
+            refreshAutoDsp()
+        } else {
+            // 关掉自动层后，恢复用户之前选的 AutoEQ 预设（若无则 reset）
+            val presetName = com.sdw.music.player.core.audio.dsp.EqualizerManager.getAutoEqPreset(this)
+            val preset = if (!presetName.isNullOrBlank())
+                com.sdw.music.player.core.audio.dsp.AutoEqPresetManager.findByName(presetName) else null
+            if (preset != null) applyAutoEqFromPreset(preset) else resetAutoEq()
+        }
+    }
+
+    /** 从 AutoEqPreset 下发（供自动层关闭后恢复用户预设）。 */
+    private fun applyAutoEqFromPreset(preset: com.sdw.music.player.core.audio.dsp.AutoEqPreset) {
+        val gains = FloatArray(64); val freqs = FloatArray(64)
+        val qs = FloatArray(64); val types = IntArray(64)
+        preset.filters.take(64).forEachIndexed { i, f ->
+            gains[i] = f.gain; freqs[i] = f.freq
+            qs[i] = f.q.coerceIn(0.1f, 18f)
+            types[i] = com.sdw.music.player.core.audio.dsp.AutoEqPresetManager.filterTypeInt(f.type)
+        }
+        applyAutoEq(gains, freqs, qs, types, preset.preamp)
+    }
+
+    /** 强度/设备变化后即时重算。 */
+    fun refreshAutoDspNow() = refreshAutoDsp()
 
     /** 清除 AutoEQ 耳机修正 — 路由到当前播放模式对应的链路 */
     fun resetAutoEq() {

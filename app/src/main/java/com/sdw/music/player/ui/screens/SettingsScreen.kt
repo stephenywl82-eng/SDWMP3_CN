@@ -1899,6 +1899,35 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                             subtitleOff = stringResource(R.string.settings_dac_autoeq_off),
                             onChange = { enabled -> MusicService.instance?.applyAutoEqEnabled(enabled) }
                         )
+                        // 【V13.0 自动调音】设备自适应 EQ：按 DAC 型号/蓝牙 codec 自动给曲线，
+                        // 手动调 EQ 时自动让位。响度归一（逐曲 LUFS）由已有模块负责。
+                        SettingsSwitchItem(
+                            icon = Icons.Default.AutoAwesome,
+                            title = stringResource(R.string.settings_auto_dsp),
+                            subtitle = stringResource(R.string.settings_auto_dsp_sub),
+                            checked = com.sdw.music.player.core.audio.dsp.AutoDspEngine.enabled(context),
+                            inCard = true,
+                            onCheckedChange = { on ->
+                                com.sdw.music.player.core.audio.dsp.AutoDspEngine.setEnabled(context, on)
+                                MusicService.instance?.setAutoDspEnabled(on)
+                                bump()
+                            }
+                        )
+                        if (com.sdw.music.player.core.audio.dsp.AutoDspEngine.enabled(context)) {
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_auto_dsp_strength),
+                                options = listOf(
+                                    "0.5" to stringResource(R.string.settings_auto_dsp_soft),
+                                    "1.0" to stringResource(R.string.settings_auto_dsp_full)
+                                ),
+                                selectedKey = com.sdw.music.player.core.audio.dsp.AutoDspEngine.strength(context).toString(),
+                                onSelect = { key ->
+                                    com.sdw.music.player.core.audio.dsp.AutoDspEngine.setStrength(context, key.toFloatOrNull() ?: 1f)
+                                    MusicService.instance?.refreshAutoDspNow()
+                                    bump()
+                                }
+                            )
+                        }
                         SettingsDspSwitchCard(
                             refreshKey = refreshTrigger, bump = bump, prefs = settingsPrefs, key = "parametric_eq_enabled",
                             defaultValue = false, icon = Icons.Default.Speed,

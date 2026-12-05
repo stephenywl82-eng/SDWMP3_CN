@@ -138,6 +138,8 @@ object ParametricEqManager {
      * Oboe/DAC 经原生 NATIVE_MAX_BANDS(=64) 段 AutoEQ 通道，全部 64 段均生效。
      */
     fun applyPreset(context: Context, preset: Preset) {
+        // 【V13.0】用户手动调参数 EQ → 自动调音层让位
+        com.sdw.music.player.core.audio.dsp.AutoDspEngine.markManualOverride(context)
         val n = preset.bands.size.coerceAtMost(NATIVE_MAX_BANDS)
         val gains = FloatArray(NATIVE_MAX_BANDS); val freqs = FloatArray(NATIVE_MAX_BANDS)
         val qs = FloatArray(NATIVE_MAX_BANDS); val types = IntArray(NATIVE_MAX_BANDS)

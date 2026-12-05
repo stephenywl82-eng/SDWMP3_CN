@@ -666,6 +666,11 @@
     <string name="settings_dac_dts_on">DTS surround active</string>
     <string name="settings_dac_dts_off">Off (plain stereo)</string>
     <string name="settings_dac_autoeq">AutoEQ (headphone correction)</string>
+    <string name="settings_auto_dsp">Auto tuning</string>
+    <string name="settings_auto_dsp_sub">Match EQ to your device automatically — DAC model, Bluetooth codec, or a gentle default. Steps aside the moment you tune EQ yourself.</string>
+    <string name="settings_auto_dsp_strength">Auto tuning strength</string>
+    <string name="settings_auto_dsp_soft">Soft · subtle</string>
+    <string name="settings_auto_dsp_full">Full</string>
     <string name="settings_dac_autoeq_on">AutoEQ active</string>
     <string name="settings_dac_autoeq_off">Off</string>
     <string name="settings_dac_parametric_eq">Parametric EQ</string>

@@ -668,6 +668,11 @@
     <string name="settings_dac_dts_on">DTS 环绕已开启</string>
     <string name="settings_dac_dts_off">已关闭（普通立体声）</string>
     <string name="settings_dac_autoeq">AutoEQ（耳机修正）</string>
+    <string name="settings_auto_dsp">自动调音</string>
+    <string name="settings_auto_dsp_sub">按当前设备自动匹配 EQ：DAC 型号 / 蓝牙编码 / 通用轻补。你手动调 EQ 时会自动让位。</string>
+    <string name="settings_auto_dsp_strength">自动调音强度</string>
+    <string name="settings_auto_dsp_soft">轻柔 · 微调</string>
+    <string name="settings_auto_dsp_full">完整</string>
     <string name="settings_dac_autoeq_on">AutoEQ 已开启</string>
     <string name="settings_dac_autoeq_off">已关闭</string>
     <string name="settings_dac_parametric_eq">参数 EQ</string>

@@ -1,7 +1,7 @@
 # Moto Music Premium（中文版 / 多语言）
 
 > Android 高保真本地无损音乐播放器，主打 **USB DAC 独占直通** 的 Bit-Perfect 输出。
-> 当前推荐安装 **`releases/apks/SDWMP4_智能电台弧线风格R8版_v12.1_vc1017_20261205.apk`**（R8 混淆正式版，新增「智能电台」——以当前歌为种子一次规划整场无缝 Set，4 种能量弧线风格可切换（经典/平稳/渐进/过山车），含极简弧线可视化/种子歌单限定/Set 存档复用/跨轮去重/手动点歌同步；并含 DJ 队列预览不跳、Master Sync 统一节拍、POCO 扫描死锁根治全套改动，versionCode 1017 / versionName 10.9，详见「版本与更新日志」）。上一代 R8 正式版 `releases/apks/SDWMP4_智能电台P2P3完整R8版_v12.0_vc1017_20261205.apk` 仍保留作回退。
+> 当前推荐安装 **`releases/apks/SDWMP4_自动调音R8版_v13.0_vc1017_20261205.apk`**（R8 混淆正式版，新增「自动调音」——按输出设备自动匹配 EQ：USB DAC 按型号匹配 AutoEQ 曲线、蓝牙按 codec 补偿、扬声器/有线走保守通用曲线，手动调 EQ 时自动让位；含智能电台全套（4 种能量弧线/种子歌单/Set 存档/跨轮去重）、DJ 队列不跳、Master Sync 统一节拍、POCO 扫描根治，versionCode 1017 / versionName 10.9，详见「版本与更新日志」）。上一代 R8 正式版 `releases/apks/SDWMP4_智能电台弧线风格R8版_v12.1_vc1017_20261205.apk` 仍保留作回退。
 
 ## 定位
 
@@ -16,7 +16,7 @@
 | 项目 | 值 |
 |------|------|
 | `applicationId` | `com.sdw.music.player.cn` |
-| `versionName` / `versionCode` | 10.9 / 1017（推荐产物 v12.1 R8 版，见 `releases/apks/`） |
+| `versionName` / `versionCode` | 10.9 / 1017（推荐产物 v13.0 R8 版，见 `releases/apks/`） |
 | `minSdk` / `targetSdk` / `compileSdk` | 24 / 35 / 37 |
 | 语言 | 9 种（10 个 locale：简中、繁中、English、Español、日本語、한국어、Français、Português、हिन्दी） |
 | 模块 | `:app`（主工程，约 188 个 Kotlin 文件）、`:analyzer`（音频分析） |
@@ -160,7 +160,7 @@ MVI + Hilt DI + StateFlow + Media3 MediaSession。
 ./gradlew assembleRelease
 ```
 
-产物：`app/build/outputs/apk/release/app-release.apk`（约 11MB，R8 混淆；对应推荐产物 `releases/apks/SDWMP4_智能电台弧线风格R8版_v12.1_vc1017_20261205.apk`）。
+产物：`app/build/outputs/apk/release/app-release.apk`（约 11MB，R8 混淆；对应推荐产物 `releases/apks/SDWMP4_自动调音R8版_v13.0_vc1017_20261205.apk`）。
 
 > Release 编译提示：R8 完成后 AGP 的 `mergeReleaseComposeMapping` 会写约 90MB 的 `mapping.txt`，偶发「拒绝访问」时删掉 `app/build/outputs/mapping/release/mapping.txt` 再增量重跑即可（R8 产物已缓存，约 4 分钟）。
 
@@ -172,13 +172,14 @@ MVI + Hilt DI + StateFlow + Media3 MediaSession。
 
 ## 版本与更新日志
 
-- **当前推荐安装**：`releases/apks/SDWMP4_智能电台弧线风格R8版_v12.1_vc1017_20261205.apk`（11MB，R8 混淆正式版，versionCode 1017 / versionName 10.9，debug keystore 签名，与 debug 版共享签名可覆盖安装，签名已验证）。
+- **当前推荐安装**：`releases/apks/SDWMP4_自动调音R8版_v13.0_vc1017_20261205.apk`（11MB，R8 混淆正式版，versionCode 1017 / versionName 10.9，debug keystore 签名，与 debug 版共享签名可覆盖安装，签名已验证）。
   - R8 混淆后 8 个磁带 JNI native 方法（nativeSetTapeEnabled / nativeSetTapeParams / nativeResetTape / nativeIsTapeEnabled / nativeSetTapeTestSignal / nativeGetTapeTestLevel / nativeGetTapeRms 等）经 dex + so 符号双重确认原名保留，`-keepclasseswithmembernames native` 保底；设备实测 so 加载正常、无 `UnsatisfiedLinkError`。
   - 内置 `liboboe_bridge.so` 含磁带滤镜独立输出段（详见下方 v9.61–v9.93）；native 源码仅在本地私有目录构建，不入库。
   - 上一代 R8 正式版 `releases/apks/SDWMP4_R8混淆正式版_v9.60_20261130_2027.apk`（内置隐藏符号版 so，versionCode 967）仍保留作回退。
-- 仓库 `versionName` / `versionCode`：10.9 / 1017（沙箱限制沿用，功能为 v12.1 智能电台全套）；git log 有逐次修复记录。
+- 仓库 `versionName` / `versionCode`：10.9 / 1017（沙箱限制沿用，功能为 v13.0 自动调音全套）；git log 有逐次修复记录。
 - 完整更新记录见 **`CHANGELOG.md`**（最新见 9.22，8.2 及更早同样收录）。其中几个值得注意的节点：
 
+  - **v13.0**：自动调音（DSP 从手动调变自动调）—— 新增 `AutoDspEngine` 决策层，按当前输出设备自动给 EQ：USB DAC 拿 productName 模糊匹配 AutoEQ 全量型号库（真修正曲线）、蓝牙按 codec 档位（SBC 砍高频/AAC 轻提/高码率近直通）、扬声器/有线走 ≤2dB 保守通用曲线；强度可选轻柔/完整，preamp 按最大提升补偿防削波，切歌/换设备后台重算。手动调 EQ（图形/参数/AutoEQ 型号）时自动层让位，关掉开关恢复用户原曲线。逐曲响度补偿沿用已有 `LoudnessNormalizer`（AUTO 模式按曲库均值），不重复造轮子。全部经现成 `applyAutoEq` 双路下发，不碰 native/音频链路，日志记一句人话理由可解释。
   - **v12.1**：智能电台弧线风格可切换 + 两项打磨 —— 能量弧线支持 4 种风格（经典暖场到高峰 / 平稳背景 / 渐进走高 / 过山车大起伏），算法与 UI 共用同一曲线函数（看到的弧线就是听到的能量走向），设置页切换后即时重规划；另含**跨轮去重**（最近 60 首黑名单，续接不再绕回上一批歌）与**手动点歌同步**（队列点歌后游标同步、后续接在点的歌之后，幂等设计不误伤自动切歌）。✨ 键改为即时响应（点击立刻规划+Toast+高亮），DJ 走带键去圆形背景，弧线美化为主题色平滑曲线。
   - **v12.0**：新增「智能电台」—— 选一首种子歌（或限定某个歌单），一次规划整场无缝 Set，交给现成 crossfade 引擎逐首消费，引擎零改动、只换「下一首从哪来」。`SetPlanner` 按 Camelot 和声兼容 + BPM 平滑 + LUFS 能量弧线（暖场→爬升→高峰→收尾）综合打分，全局去重、确定性规划（同种子同序列）；**P1** 核心编排 + DJ 模式 ✨ 一键入口；**P2** DJ 走带键上方极简能量弧线指示（游标 + 阶段名 + 进度）；**P3** 种子歌单限定曲库 + Set 存档保存/加载复用（存路径，重排后仍可还原）。电台模式与 shuffle/普通逻辑完全独立，关掉即回原行为。
   - **v11.2**：DJ 队列「接下来怎么接」预览不再跳动 —— 去掉打开面板后每 5 秒用随机算法重算（同一首歌每轮随机出的三首都不同，像老虎机），改为打开时算一次即锁定、只在真正切歌时更新；真实切歌的随机选曲逻辑不变。

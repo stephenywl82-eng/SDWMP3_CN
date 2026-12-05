@@ -1,12 +1,14 @@
 package com.sdw.music.player.core.audio.playback
+import com.sdw.music.player.core.audio.analysis.AnalysisProgress
+import com.sdw.music.player.core.library.SongSorter
 import com.sdw.music.player.core.audio.dsp.DspSnapshot
-import com.sdw.music.player.BpmKeyCache
-import com.sdw.music.player.FileLog
+import com.sdw.music.player.core.audio.analysis.BpmKeyCache
+import com.sdw.music.player.core.util.FileLog
 import com.sdw.music.player.MainActivity
 import com.sdw.music.player.core.audio.dsp.ParametricEqManager
-import com.sdw.music.player.PlaylistManager
+import com.sdw.music.player.core.library.PlaylistManager
 import com.sdw.music.player.Song
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 import com.sdw.music.player.core.audio.analysis.AudioAnalyzer
 import com.sdw.music.player.core.audio.analysis.BpmScanner
 import com.sdw.music.player.core.audio.engine.BtCodecTracker
@@ -920,7 +922,7 @@ private var xfadeBChorusMs = -1L
                             //   ① 绝不会导致过渡跑不完；② 仍保留下面的 FLOOR 兜底。
                             val ap0 = currentSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
                             val aBpmF0 = if (ap0.isNotBlank()) {
-                                com.sdw.music.player.BpmKeyCache.getEntry(ap0)?.bpmFloat ?: 0f
+                                com.sdw.music.player.core.audio.analysis.BpmKeyCache.getEntry(ap0)?.bpmFloat ?: 0f
                             } else 0f
                             val idealStart = pos + remain - dur      // 「如果按 dur 走，该在哪一刻起切」
                             // 【P1】改走动态 beatgrid：用 idealStart 所在段的 BPM/首拍做量化；
@@ -980,14 +982,14 @@ private var xfadeBChorusMs = -1L
                             // 距歌尾 ≤30s（否则是中段，过早切掉 A 大半首歌）且非 OUTRO 段。
                             // 无检测段落时整块跳过 → 退回当前行为（无退化）。
                             if (aPath.isNotBlank()) {
-                                val secs = com.sdw.music.player.BpmKeyCache.getStructure(aPath).sections
+                                val secs = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(aPath).sections
                                 if (secs.isNotEmpty()) {
                                     val songEnd = pos + remain
                                     var mixOut = -1L
                                     for (s in secs) {
                                         val b = s.startMs.toLong()
                                         if (b <= 0L || b >= songEnd) continue
-                                        if (s.kind == com.sdw.music.player.BpmKeyCache.SectionBoundary.OUTRO) continue
+                                        if (s.kind == com.sdw.music.player.core.audio.analysis.BpmKeyCache.SectionBoundary.OUTRO) continue
                                         val tailRoom = songEnd - b
                                         if (tailRoom < dur + 2000L) continue       // 余量不足，跨不过去
                                         if (tailRoom > 30_000L) continue            // 太靠中前，切太多 → 跳过
@@ -1078,7 +1080,7 @@ private var xfadeBChorusMs = -1L
                                                         p.getSampleRate(), songDurationMsOf(songs[nextIndex])
                                                     )
                                                 // 自动路径入场点通常是副歌，用窗口式请求覆盖入场点附近。
-                                                val bCh = com.sdw.music.player.BpmKeyCache
+                                                val bCh = com.sdw.music.player.core.audio.analysis.BpmKeyCache
                                                     .getStructure(prePath).chorusMs.toLong().coerceAtLeast(0L)
                                                 // 窗口长度 = 过渡时长 + 余量（下限 20s 覆盖插件最小窗口）
                                                 val need = (barsToMsOrNull()?.toLong()
@@ -1129,13 +1131,13 @@ private var xfadeBChorusMs = -1L
                                         val preSongForScan = songs[nextIndex]
                                         val bBpmForScan = preSongForScan.let {
                                             val sp = it.filePath.ifEmpty { it.path }
-                                            if (sp.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(sp)?.first ?: 0 else 0
+                                            if (sp.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(sp)?.first ?: 0 else 0
                                         }
                                         val scanPath = prePath
                                         // 【v8.166】B 轨也顺带补扫：这次可能赶不上，但下次（它当 B 时）就能查表了
                                         if (scanPath != null) ensureSongAnalyzed(scanPath)
-                                        val bStruct = com.sdw.music.player.BpmKeyCache.getStructure(scanPath)
-                                        val bCachedBeat = com.sdw.music.player.BpmKeyCache.getFirstBeatMs(scanPath)
+                                        val bStruct = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(scanPath)
+                                        val bCachedBeat = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(scanPath)
                                         if (bCachedBeat > 0) xfadeBFirstBeatMs = bCachedBeat.toLong()
                                         if (bStruct.introQuietMs > 0) xfadeBIntroMs = bStruct.introQuietMs.toLong()
                                         // 【V8.431】B 轨「能量点」落点（djay 式进场）。
@@ -1160,7 +1162,7 @@ private var xfadeBChorusMs = -1L
                                                     // 【V8.430 进拍】不再调 native preScan(mode=1)：那条路
                                                     // 每次新建一个 MediaCodec 解码头部，是 V8.386 要消除的解码器
                                                     // 消耗来源。改为 warmDjStructure 的包络法（introQuietMs）。
-                                                    val bIntro = com.sdw.music.player.BpmKeyCache.getStructure(scanPath).introQuietMs
+                                                    val bIntro = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(scanPath).introQuietMs
                                                     if (bIntro > 0) xfadeBIntroMs = bIntro.toLong()
                                                     xfadeBPrescanDone = true
                                                 } catch (e: Exception) {
@@ -1179,8 +1181,8 @@ private var xfadeBChorusMs = -1L
                                                     xfadeBChorusMs = chorus.toLong()
                                                     if (chorus > 0) {
                                                         Log.i(TAG, "Crossfade: prescan-B chorus=$chorus ms (bpm=$bBpmForScan)")
-                                                        com.sdw.music.player.BpmKeyCache.mergeStructure(scanPath, chorusMs = chorus)
-                                                        com.sdw.music.player.BpmKeyCache.scheduleFlush()
+                                                        com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeStructure(scanPath, chorusMs = chorus)
+                                                        com.sdw.music.player.core.audio.analysis.BpmKeyCache.scheduleFlush()
                                                     } else {
                                                         Log.i(TAG, "Crossfade: prescan-B no chorus (start from 0)")
                                                     }
@@ -1208,8 +1210,8 @@ private var xfadeBChorusMs = -1L
                                     // 到整小节线”的注释自相矛盾：顺序播放下 A 在任意毫秒触发，
                                     // automix/对齐形同虚设）。B 轨副歌 seek 仍按 bpmChorusMode 门控不变。
                                     val aBpmForBeat = run {
-                                        com.sdw.music.player.BpmKeyCache.init(this@MusicService)
-                                        if (aPathForBeat.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(aPathForBeat)?.first ?: 0 else 0
+                                        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this@MusicService)
+                                        if (aPathForBeat.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(aPathForBeat)?.first ?: 0 else 0
                                     }
                                     var beatDelay = 0L
                                     if (aBpmForBeat in 40..220) {
@@ -1353,7 +1355,7 @@ private var xfadeBChorusMs = -1L
                                             try { Thread.sleep(50) } catch (_: InterruptedException) {}
                                             chorusMs = xfadeBChorusMs
                                             if (chorusMs < 0 && bPathForChorus2.isNotBlank()) {
-                                                val cached = com.sdw.music.player.BpmKeyCache.getStructure(bPathForChorus2).chorusMs
+                                                val cached = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(bPathForChorus2).chorusMs
                                                 if (cached > 0) { chorusMs = cached.toLong(); xfadeBChorusMs = chorusMs }
                                             }
                                         }
@@ -1709,7 +1711,7 @@ private var xfadeBChorusMs = -1L
             try { Thread.sleep(50) } catch (_: InterruptedException) {}
             chorusMs = xfadeBChorusMs
             if (chorusMs < 0 && bPathForChorus.isNotBlank()) {
-                val cached = com.sdw.music.player.BpmKeyCache.getStructure(bPathForChorus).chorusMs
+                val cached = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(bPathForChorus).chorusMs
                 if (cached > 0) { chorusMs = cached.toLong(); xfadeBChorusMs = chorusMs }
             }
         }
@@ -1746,8 +1748,8 @@ private var xfadeBChorusMs = -1L
             run {
                 val aPath = currentSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
                 val bPath = preSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
-                val aKey = if (aPath.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(aPath)?.second else null
-                val bKey = if (bPath.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(bPath)?.second else null
+                val aKey = if (aPath.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(aPath)?.second else null
+                val bKey = if (bPath.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(bPath)?.second else null
                 if (!aKey.isNullOrBlank() && !bKey.isNullOrBlank()) {
                     Log.i(TAG, "Crossfade: Camelot A=$aKey B=$bKey compatible=${camelotCompatible(aKey, bKey)}")
                 }
@@ -2333,14 +2335,14 @@ private var xfadeBChorusMs = -1L
                         newAPath
                     }
                     if (newAActual != null) {
-                        com.sdw.music.player.BpmKeyCache.init(this@MusicService)
-                        val aStruct = com.sdw.music.player.BpmKeyCache.getStructure(newAActual)
-                        val aCachedBeat = com.sdw.music.player.BpmKeyCache.getFirstBeatMs(newAActual)
+                        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this@MusicService)
+                        val aStruct = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(newAActual)
+                        val aCachedBeat = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(newAActual)
                         // 【V8.343 Master Sync 影子模式】B 上位 = 新的 master 相位起点。
                         // 只累加拍数 + 统计，不改变任何播放行为（不改入场点/时长/native）。
                         // 落点那一拍的偏差由 onLanding 汇总，便于评估跨曲目相位是否真的连续。
                         try {
-                            val nbF = com.sdw.music.player.BpmKeyCache.getBpmFloat(newAActual)
+                            val nbF = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(newAActual)
                                 .takeIf { it >= 40f && it <= 220f } ?: 0f
                             MasterSyncShadow.onSongStart(
                                 newAActual,
@@ -2407,7 +2409,7 @@ private var xfadeBChorusMs = -1L
                                             xfadeAChorusEndMs = aChorusEnd.toLong()
                                             Log.i(TAG, "Crossfade: prescan-A(next) chorusEnd=$aChorusEnd ms (from $bStartForScan)")
                                         }
-                                        com.sdw.music.player.BpmKeyCache.mergeStructure(
+                                        com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeStructure(
                                             newAActual, chorusEndMs = if (aChorusEnd > 0) aChorusEnd else 0
                                         )
                                     }
@@ -2440,12 +2442,12 @@ private var xfadeBChorusMs = -1L
                                         xfadeAQuietStartMs = quiet.toLong()
                                         if (quiet > 0) Log.i(TAG, "Crossfade: prescan-A(next) quietStart=$quiet ms")
                                         else Log.i(TAG, "Crossfade: prescan-A(next) no quiet segment (fallback RMS)")
-                                        com.sdw.music.player.BpmKeyCache.mergeStructure(
+                                        com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeStructure(
                                             newAActual, tailQuietMs = if (quiet > 0) quiet else 0
                                         )
                                     }
                                     xfadeAPrescanDone = true
-                                    com.sdw.music.player.BpmKeyCache.scheduleFlush()
+                                    com.sdw.music.player.core.audio.analysis.BpmKeyCache.scheduleFlush()
                                 } catch (e: Exception) {
                                     Log.w(TAG, "Crossfade: prescan-A(next) failed ${e.message}")
                                     xfadeAQuietStartMs = -1L
@@ -3070,6 +3072,12 @@ private var xfadeBChorusMs = -1L
         private val _repeatModeFlow = kotlinx.coroutines.flow.MutableStateFlow(Player.REPEAT_MODE_OFF)
         val repeatModeFlow: kotlinx.coroutines.flow.StateFlow<Int> = _repeatModeFlow
 
+        // 【V12.0 P2】电台进度单向流（Service → UI），供 DJ transport 上方极简弧线指示。
+        private val _radioProgressFlow = kotlinx.coroutines.flow.MutableStateFlow(
+            com.sdw.music.player.core.audio.playback.RadioProgress()
+        )
+        val radioProgressFlow: kotlinx.coroutines.flow.StateFlow<com.sdw.music.player.core.audio.playback.RadioProgress> = _radioProgressFlow
+
         /** ��? -  handler.post  */
         private val songChangedListeners = mutableListOf<OnCurrentSongChangedListener>()
     private val playStateChangedListeners = mutableListOf<OnPlayStateChangedListener>()
@@ -3090,7 +3098,7 @@ private var xfadeBChorusMs = -1L
 
         /** ����?() */
         private fun notifySongChanged(song: Song?) {
-            com.sdw.music.player.FileLog.log("SVC", "notifySongChanged: ${song?.title} id=${song?.id}")
+            com.sdw.music.player.core.util.FileLog.log("SVC", "notifySongChanged: ${song?.title} id=${song?.id}")
             _songChangedFlow.tryEmit(song)  // 
             // [Phase 1] 同步刷新 MediaSession 状态机（歌名/封面/时长/播放列表变化）
             try { instance?.musicPlayerState?.refresh() } catch (_: Exception) {}
@@ -3985,6 +3993,10 @@ private var xfadeBChorusMs = -1L
             return
         }
 
+        // 【问题2】电台模式下手动点歌：同步 Set 游标，让后续接歌接在用户点的这首之后。
+        // 幂等：自动切歌走这里时歌正是电台刚给的（cursor-1），会被跳过，不重复推进。
+        radioSyncOnManualPlay(songs[index])
+
         // [V6.1] USB DAC routing: 3 paths (prioritized)
         // Path 1 — USB Host Exclusive (Bit-Perfect): known-good DACs like TTGK 33C0
         // Path 2 — Oboe System Route: unknown/problem DACs → Oboe without setDeviceId,
@@ -4404,12 +4416,12 @@ private var xfadeBChorusMs = -1L
         try {
             val sp = song.filePath.ifEmpty { song.path }
             if (sp.isNotBlank() && !sp.startsWith("content://")) {
-                com.sdw.music.player.BpmKeyCache.init(this)
-                val bf = com.sdw.music.player.BpmKeyCache.getBpmFloat(sp)
+                com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+                val bf = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(sp)
                     .takeIf { it >= 40f && it <= 220f } ?: 0f
                 MasterSyncShadow.onPlainPlay(
                     sp, bf,
-                    com.sdw.music.player.BpmKeyCache.getFirstBeatMs(sp).toDouble()
+                    com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(sp).toDouble()
                 )
             }
         } catch (_: Throwable) {}
@@ -4611,9 +4623,9 @@ private var xfadeBChorusMs = -1L
                 ensureSongAnalyzed(aScanPath)
                 // 【v8.166】先查缓存：扫描阶段已把副歌/首拍入库的歌，这里一次解码都不用做
                 run {
-                    com.sdw.music.player.BpmKeyCache.init(this)
-                    val st = com.sdw.music.player.BpmKeyCache.getStructure(aScanPath)
-                    val cb = com.sdw.music.player.BpmKeyCache.getFirstBeatMs(aScanPath)
+                    com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+                    val st = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(aScanPath)
+                    val cb = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(aScanPath)
                     if (cb > 0) {
                         xfadeABeatPhaseMs = cb.toLong()
                         Log.i(TAG, "Crossfade: prescan-A firstBeat=$cb ms (cached)")
@@ -4640,13 +4652,13 @@ private var xfadeBChorusMs = -1L
                             } else {
                                 Log.i(TAG, "Crossfade: prescan-A no chorusEnd (fallback)")
                             }
-                            com.sdw.music.player.BpmKeyCache.mergeStructure(
+                            com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeStructure(
                                 aScanPath, chorusEndMs = if (aChorusEnd > 0) aChorusEnd else 0
                             )
                         }
                         // 【V8.142】A 轨首拍（拍相位基准）——触发延迟用它对齐真实拍点
                         // 【v8.158】优先用缓存的 kick 首拍（新引擎已写入），省一次 20s 预扫
-                        val aCachedBeat = com.sdw.music.player.BpmKeyCache.getFirstBeatMs(aScanPath)
+                        val aCachedBeat = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(aScanPath)
                         val aBeat = if (aCachedBeat > 0) aCachedBeat else newPlayer.preScanPath(aScanPath, 100, mode = 4, seekFromMs = 0L)
                         xfadeABeatPhaseMs = if (aBeat > 0) aBeat.toLong() else -1L
                         if (aBeat > 0 && aCachedBeat <= 0) Log.i(TAG, "Crossfade: prescan-A firstBeat=$aBeat ms")
@@ -4656,11 +4668,11 @@ private var xfadeBChorusMs = -1L
                             xfadeAPrescanDone = true
                             if (quiet > 0) Log.i(TAG, "Crossfade: prescan-A quietStart=$quiet ms")
                             else Log.i(TAG, "Crossfade: prescan-A no quiet segment (fallback RMS)")
-                            com.sdw.music.player.BpmKeyCache.mergeStructure(
+                            com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeStructure(
                                 aScanPath, tailQuietMs = if (quiet > 0) quiet else 0
                             )
                         }
-                        com.sdw.music.player.BpmKeyCache.scheduleFlush()
+                        com.sdw.music.player.core.audio.analysis.BpmKeyCache.scheduleFlush()
                     } catch (e: Exception) {
                         Log.w(TAG, "Crossfade: prescan-A failed ${e.message}")
                         xfadeAQuietStartMs = -1L
@@ -5707,6 +5719,231 @@ private var xfadeBChorusMs = -1L
     private var shuffleQueue: IntArray? = null
     private var shuffleCursor = 0
 
+    // =====================================================================
+    // 【V12.0 智能电台】一次性规划整条 Set，交给现有 crossfade 引擎逐首消费。
+    // 与 shuffleQueue / 原贪心选曲完全独立：电台开启时 pickNextIndex 直接从 plan 取，
+    // 其余逻辑一行不动；关掉立刻回到原行为。开关状态用 pref 单一来源，Service 侧惰性感知。
+    // =====================================================================
+    @Volatile private var radioPlan: SetPlan? = null
+    @Volatile private var radioLastEnabled = false
+    @Volatile private var radioLastSeedPid = Long.MIN_VALUE  // P3：种子源变化检测
+    @Volatile private var radioLastArcStyle = Int.MIN_VALUE  // 弧线风格变化检测
+
+    // 【P3】种子歌单：>=0 时只从该歌单选种子/规划曲库；-1 = 全库
+    private fun radioSeedPlaylistId(): Long = try {
+        getSharedPreferences("settings", MODE_PRIVATE).getLong("radio_seed_playlist_id", -1L)
+    } catch (_: Throwable) { -1L }
+
+    /** 弧线风格 pref（0=经典 1=平稳 2=渐进 3=过山车），与 UI 设置共用。 */
+    private fun radioArcStyle(): Int = try {
+        getSharedPreferences("settings", MODE_PRIVATE).getInt("radio_arc_style", 0)
+            .coerceIn(0, 3)
+    } catch (_: Throwable) { 0 }
+
+    /** 【P3】当前电台可用的曲库：选了种子歌单就限定在该歌单内，否则全库。 */
+    private fun radioSourceSongs(): List<Song> {
+        val all = servicePlaylist.ifEmpty { SongRepository.getSongs() }
+        val pid = radioSeedPlaylistId()
+        if (pid < 0L) return all
+        return try {
+            com.sdw.music.player.core.library.PlaylistManager.getSongsInPlaylist(pid)
+                .ifEmpty { all }
+        } catch (_: Throwable) { all }
+    }
+
+    /** 【P3】把当前规划好的 Set 存起来（供设置页「保存当前 Set」调用）。返回是否成功。 */
+    fun saveCurrentSet(name: String): Boolean {
+        // 修复：从设置页打开电台时只写了 pref、Service 还没规划（plan=null），
+        // 这里补一次即时规划，避免"点了保存却报无可保存"。
+        if (radioPlan == null) {
+            val songs = servicePlaylist.ifEmpty { SongRepository.getSongs() }
+            ensureRadioPlan(songs)
+        }
+        val plan = radioPlan ?: return false
+        if (plan.paths.size < 2) return false
+        com.sdw.music.player.core.audio.playback.SavedSetLibrary.init(this)
+        com.sdw.music.player.core.audio.playback.SavedSetLibrary.save(
+            com.sdw.music.player.core.audio.playback.SavedSet(
+                id = System.currentTimeMillis(),
+                name = name.ifBlank { "Set @ ${plan.paths.size} 首" },
+                paths = plan.paths,
+                seedPath = plan.seedPath,
+                durationMin = radioDurationMin(),
+                createdAt = System.currentTimeMillis()
+            )
+        )
+        return true
+    }
+
+    /** 【P3】加载一个已保存的 Set 并开播：关掉自动重规划，直接按存档序列走。 */
+    fun loadSavedSet(id: Long): Boolean {
+        com.sdw.music.player.core.audio.playback.SavedSetLibrary.init(this)
+        val saved = com.sdw.music.player.core.audio.playback.SavedSetLibrary.list().firstOrNull { it.id == id }
+            ?: return false
+        if (saved.paths.size < 2) return false
+        radioPlan = SetPlan(saved.paths, emptyList(), saved.seedPath, arcStyle = radioArcStyle())
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("radio_mode_enabled", true).apply()
+        radioLastEnabled = true
+        pushRadioProgress()
+        return true
+    }
+
+    /** 电台开关（设置页与播放页共用一个 pref）。 */
+    private fun radioEnabled(): Boolean = try {
+        getSharedPreferences("settings", MODE_PRIVATE).getBoolean("radio_mode_enabled", false)
+    } catch (_: Throwable) { false }
+
+    /**
+     * 弧线风格/设置在页面改了之后即时重规划（保留跨轮历史），让 UI 曲线马上更新。
+     * 设置页切换风格时调用；不在电台或曲库为空时安全返回。
+     */
+    fun replanRadioForStyle() {
+        if (!radioEnabled()) return
+        radioLastArcStyle = radioArcStyle()
+        radioLastSeedPid = radioSeedPlaylistId()
+        radioPlan = null
+        val songs = servicePlaylist.ifEmpty { SongRepository.getSongs() }
+        ensureRadioPlan(songs)
+        pushRadioProgress()
+    }
+
+    /**
+     * 【V12.0 修复】供 UI 的 ✨ 键直接调用：切电台开关并**立刻生效**。
+     * 原实现只写 pref，Service 要等下一次 pickNextIndex（切歌）才读到，
+     * 导致点了当下没反应。这里开启时立刻规划整条 Set 并推送进度，弧线马上出现。
+     * @return 切换后的开关状态
+     */
+    fun setRadioEnabled(on: Boolean): Boolean {
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("radio_mode_enabled", on).apply()
+        radioLastEnabled = on
+        radioLastSeedPid = radioSeedPlaylistId()
+        radioLastArcStyle = radioArcStyle()
+        radioPlan = null
+        synchronized(radioHistory) { radioHistory.clear() }   // 新会话清空跨轮历史
+        if (on) {
+            val songs = servicePlaylist.ifEmpty { SongRepository.getSongs() }
+            ensureRadioPlan(songs)
+        }
+        pushRadioProgress()
+        Log.i(TAG, "radio setRadioEnabled=$on plan=${radioPlan?.paths?.size ?: 0} songs")
+        return on
+    }
+
+    /** 一轮规划长度：短/标准/长 ≈ 40/70/120 首（分钟数换算）。 */
+    private fun radioDurationMin(): Int = try {
+        getSharedPreferences("settings", MODE_PRIVATE).getInt("radio_duration_min", 60)
+    } catch (_: Throwable) { 60 }
+
+    /** 用曲库平均时长把「分钟」换算成「首数」，避免不同曲库长度感受差太多。 */
+    private fun radioTargetCount(songs: List<Song>): Int {
+        val durations = songs.map { it.duration }.filter { it > 0L }
+        val avg = (if (durations.isEmpty()) 210_000L else durations.sum() / durations.size)
+            .coerceIn(60_000L, 900_000L)
+        return (radioDurationMin() * 60_000L / avg).toInt().coerceIn(8, 160)
+    }
+
+    // 【跨轮去重】已走过的电台曲目路径（环形保留最近 N 首），新一轮规划时排除，避免绕回去。
+    private val radioHistory = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private val RADIO_HISTORY_MAX = 60
+
+    /** 惰性规划/序列耗尽后续接：种子取当前播放曲。SetPlanner 缺数据自动降级，不抛异常。 */
+    private fun ensureRadioPlan(songs: List<Song>) {
+        val p = radioPlan
+        if (p != null && !p.isExhausted()) return
+        val source = radioSourceSongs().ifEmpty { songs }
+        val seedPath = currentSong?.let { it.filePath.ifEmpty { it.path } }
+            ?: source.firstOrNull()?.let { it.filePath.ifEmpty { it.path } }
+            ?: ""
+        val exclude = synchronized(radioHistory) { radioHistory.toSet() } - seedPath
+        radioPlan = try {
+            SetPlanner.plan(source, seedPath, radioTargetCount(source), rubberbandMaxPct(), exclude, radioArcStyle())
+        } catch (t: Throwable) {
+            Log.w(TAG, "radio plan failed: ${t.message}")
+            null
+        }
+    }
+
+    /** 电台取歌时记账（供跨轮去重）；种子/当前曲不计入，避免把自己排除。 */
+    private fun radioRemember(path: String) {
+        if (path.isBlank()) return
+        synchronized(radioHistory) {
+            radioHistory.remove(path)
+            radioHistory.add(path)
+            while (radioHistory.size > RADIO_HISTORY_MAX) radioHistory.removeAt(0)
+        }
+    }
+
+    /**
+     * 【问题2】手动点歌时同步电台游标，让后续接歌接在用户点的这首之后。
+     * 幂等设计：radioNext 取歌时已把游标推进到"下一首"，所以刚给出的歌 = cursor-1 位置；
+     *   · 若点的歌正是电台刚给的（== cursor-1），什么都不做（避免重复推进跳过一首）；
+     *   · 若点的歌在序列里别处，把游标移到它后面；
+     *   · 若不在序列里（跨歌单点歌），以它为种子重规划，直接接上。
+     */
+    private fun radioSyncOnManualPlay(song: Song?) {
+        if (!radioEnabled() || song == null) return
+        val path = song.filePath.ifEmpty { song.path }
+        if (path.isBlank()) return
+        val plan = radioPlan ?: return
+        val idx = plan.paths.indexOf(path)
+        val lastGiven = plan.cursorIndex() - 1
+        if (idx == lastGiven || idx == plan.cursorIndex()) return   // 电台自己给的 / 已同步
+        if (idx >= 0) {
+            plan.seekAfter(idx)
+            Log.i(TAG, "radio sync: manual pick '$path' -> cursor=${plan.cursorIndex()}")
+        } else {
+            // 歌不在当前 Set：以它为种子重规划，下一首直接从它接上
+            val source = radioSourceSongs().ifEmpty { servicePlaylist.ifEmpty { SongRepository.getSongs() } }
+            val exclude = synchronized(radioHistory) { radioHistory.toSet() } - path
+            radioPlan = try {
+                SetPlanner.plan(source, path, radioTargetCount(source), rubberbandMaxPct(), exclude, radioArcStyle())
+            } catch (t: Throwable) {
+                Log.w(TAG, "radio resync plan failed: ${t.message}")
+                null
+            }
+            Log.i(TAG, "radio sync: manual pick outside set '$path' -> re-seeded")
+        }
+        pushRadioProgress()
+    }
+
+    /** 【P2】把当前电台状态推送给 UI（规划完成/取歌/开关切换都调一次）。 */
+    private fun pushRadioProgress() {
+        val on = radioEnabled()
+        val plan = radioPlan
+        if (!on || plan == null) {
+            _radioProgressFlow.value = com.sdw.music.player.core.audio.playback.RadioProgress(enabled = false)
+            return
+        }
+        val idx = plan.cursorIndex()
+        val total = plan.paths.size
+        val style = plan.arcStyle
+        val phase = com.sdw.music.player.core.audio.playback.SetPlanner.phaseOf(
+            if (total > 0) idx.toFloat() / total else 0f, style
+        )
+        _radioProgressFlow.value = com.sdw.music.player.core.audio.playback.RadioProgress(
+            enabled = true, cursor = idx, total = total, phase = phase, arcStyle = style
+        )
+    }
+
+    /** 从已规划序列取下一段目标；歌被删/路径失配就跳到下一首，绝不原地卡住。 */
+    private fun radioNext(songs: List<Song>, realIdx: Int): Int {
+        ensureRadioPlan(songs)
+        val plan = radioPlan ?: return -1
+        while (true) {
+            val path = plan.nextPath() ?: break
+            val idx = songs.indexOfFirst { (it.filePath.ifEmpty { it.path }) == path }
+            if (idx >= 0 && idx != realIdx) {
+                markPickedIdx(idx)
+                radioRemember(path)
+                Log.i(TAG, "Crossfade: pickNext RADIO=$idx path=${path.takeLast(48)} remain=${plan.remaining()}/${plan.paths.size}")
+                pushRadioProgress()
+                return idx
+            }
+        }
+        pushRadioProgress()
+        return -1
+    }
+
     private fun markPlayedPath(path: String?) {
         if (path.isNullOrBlank()) return
         synchronized(recentPlayedPaths) {
@@ -5788,11 +6025,39 @@ private var xfadeBChorusMs = -1L
     /** 【v8.15】按当前模式选下一首 index：shuffle+bpm 匹配 / shuffle 纯随机 / 顺序。
      *  BPM 匹配只在随机播放开启且 settings shuffle_mode=bpm 时生效。 */
     private fun pickNextIndex(songs: List<Song>, realIdx: Int): Int {
-        com.sdw.music.player.BpmKeyCache.init(this)  // 【V8.15】crossfade 也走 BPM 缓存（幂等，prefs==null 才初始化）
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)  // 【V8.15】crossfade 也走 BPM 缓存（幂等，prefs==null 才初始化）
         com.sdw.music.player.core.audio.dsp.LoudnessCache.init(this)  // 【V8.241】能量感知选曲需要 Integrated LUFS
         com.sdw.music.player.core.audio.metadata.TagGainCache.init(this)    // 【V8.515-P1】标签增益缓存初始化
         if (songs.isEmpty()) return -1
         if (songs.size <= 1) return realIdx
+        // 【V12.0 智能电台】开启时整条 Set 已提前规划好，直接按序取，跳过逐首贪心。
+        // 关掉或序列异常时原样落到下面的 DJ/普通逻辑，不引入新的状态踩踏。
+        val radioOn = radioEnabled()
+        if (radioOn != radioLastEnabled) {
+            radioPlan = null          // 开关切换：丢弃旧 Set，下次按新种子重新规划
+            radioLastEnabled = radioOn
+            pushRadioProgress()       // P2：关掉时立刻把进度条收起
+        }
+        // P3：种子歌单源变了 → 丢弃旧 Set 重规划
+        val seedPid = radioSeedPlaylistId()
+        if (seedPid != radioLastSeedPid) {
+            radioPlan = null
+            radioLastSeedPid = seedPid
+        }
+        // 弧线风格变了 → 丢弃旧 Set 按新曲线重规划
+        val arcStyle = radioArcStyle()
+        if (arcStyle != radioLastArcStyle) {
+            radioPlan = null
+            radioLastArcStyle = arcStyle
+        }
+        if (radioOn) {
+            val ni = radioNext(songs, realIdx)
+            if (ni >= 0) return ni
+            radioPlan = null          // 规划失败 / 路径全失效：重来一次，再不行才降级
+            val ni2 = radioNext(songs, realIdx)
+            if (ni2 >= 0) return ni2
+            Log.w(TAG, "Crossfade: radio unavailable, fall back to normal pick")
+        }
         if (!isShuffleMode) {
             val ni = (realIdx + 1) % songs.size
             Log.i(TAG, "Crossfade: pickNext seq=$ni (shuffle off)")
@@ -5807,7 +6072,7 @@ private var xfadeBChorusMs = -1L
         markPlayedSong(currentSong)
         val freshPool = preferUnplayed(pool, songs)
         // 【V8.241】当前曲调性 + 能量，两种 shuffle 模式共用（和声/能量感知选曲）
-        val cacheHit = if (curPath.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(curPath) else null
+        val cacheHit = if (curPath.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(curPath) else null
         val curKey = cacheHit?.second?.takeIf { it.isNotBlank() } ?: currentSong?.key.orEmpty()
         val curLufs = if (curPath.isNotBlank()) com.sdw.music.player.core.audio.dsp.LoudnessCache.get(curPath)?.lufs else null
         // 【V8.194】走归一，别直接比字符串（遗留值 "true"/"false" 会漏过来）
@@ -5852,21 +6117,21 @@ private var xfadeBChorusMs = -1L
             // 当前 BPM 未知：仍走和声/能量感知，让无 BPM 数据时也能接得和谐
             val ni = if (smartPick) pickHarmonic(freshPool, songs, curKey, curLufs, energyStrategy) else freshPool.random()
             markPickedIdx(ni)
-            Log.i(TAG, "Crossfade: pickNext harmonic=$ni (curBpm=$curBpm unknown, smart=$smartPick, hit=${cacheHit != null}, cacheSize=${com.sdw.music.player.BpmKeyCache.size()}, curKey='$curKey' curLufs=$curLufs pool=${freshPool.size}/${pool.size})")
+            Log.i(TAG, "Crossfade: pickNext harmonic=$ni (curBpm=$curBpm unknown, smart=$smartPick, hit=${cacheHit != null}, cacheSize=${com.sdw.music.player.core.audio.analysis.BpmKeyCache.size()}, curKey='$curKey' curLufs=$curLufs pool=${freshPool.size}/${pool.size})")
             return ni
         }
         // 【V8.16】逐级放宽匹配窗口：±5 → ±10 → ±15 → ±20，最后才全池随机
         // 避免"快歌后慢歌"——匹配池空时仍尽量选节奏相近的歌
         val bpmOf: (Int) -> Int = { idx ->
             val sp = songs[idx].filePath.ifEmpty { songs[idx].path }
-            val raw = if (sp.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(sp)?.first ?: songs[idx].bpm
+            val raw = if (sp.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(sp)?.first ?: songs[idx].bpm
             else songs[idx].bpm
             correctedBpm(raw)   // 【V8.243】半/倍速歧义校正
         }
         // 【v8.166】调性（Camelot）：v8.166 扫描会写入 key；老缓存没有则全为 ""（不参与加权）
         val keyOf: (Int) -> String = { idx ->
             val sp = songs[idx].filePath.ifEmpty { songs[idx].path }
-            if (sp.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(sp)?.second ?: songs[idx].key
+            if (sp.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(sp)?.second ?: songs[idx].key
             else songs[idx].key
         }
         // 【V8.25 防漂移】"第三首变慢歌"根因：容差内 random() 会随机到容差边缘的歌
@@ -5983,6 +6248,18 @@ private var xfadeBChorusMs = -1L
             // 而 playNext 有兜底所以音乐照放，用户看到的就是「歌在放但接下来不见了」。
             val songs = servicePlaylist.ifEmpty { SongRepository.getSongs() }
             if (songs.size < 2) return out
+            // 【V12.0 智能电台】预览直接读已规划的 Set，与真实切歌一致且稳定；
+            // 尚未规划（刚打开开关还没切过歌）时走原模拟逻辑——本函数保持只读、不写状态。
+            if (radioEnabled()) {
+                val plan = radioPlan
+                if (plan != null && !plan.isExhausted()) {
+                    val byPath = songs.associateBy { it.filePath.ifEmpty { it.path } }
+                    val planned = plan.peek(count).mapNotNull { p ->
+                        byPath[p]?.let { s -> s to "电台 Set · 第 ${plan.paths.indexOf(p) + 1} 首" }
+                    }
+                    if (planned.isNotEmpty()) return planned
+                }
+            }
             var curIdx = currentSong?.let { cs -> songs.indexOfFirst { it.id == cs.id } } ?: -1
             // 【V8.414】当前歌不在列表里也别直接返回空：先按路径兜一次，
             // 仍找不到就把歌单前 N 首作为粗略预览——宁可给个大概的，也别整块消失。
@@ -5996,7 +6273,7 @@ private var xfadeBChorusMs = -1L
                 Log.w(TAG, "previewUpNext: current song not in playlist (${songs.size} songs), fallback to head preview")
                 return songs.take(count).map { it to "歌单预览" }
             }
-            com.sdw.music.player.BpmKeyCache.init(this)
+            com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
             com.sdw.music.player.core.audio.dsp.LoudnessCache.init(this)
             com.sdw.music.player.core.audio.metadata.TagGainCache.init(this)    // 【V8.515-P1】标签增益缓存初始化
             val cfg = getSharedPreferences("settings", MODE_PRIVATE)
@@ -6005,11 +6282,11 @@ private var xfadeBChorusMs = -1L
             val bpmMatch = normalizeShuffleMode(cfg.getString("shuffle_mode", null)) == SHUFFLE_MODE_BPM
             fun rawBpmOf(idx: Int): Int {
                 val sp = songs[idx].filePath.ifEmpty { songs[idx].path }
-                return if (sp.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(sp)?.first ?: songs[idx].bpm else songs[idx].bpm
+                return if (sp.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(sp)?.first ?: songs[idx].bpm else songs[idx].bpm
             }
             fun keyOfIdx(idx: Int): String {
                 val sp = songs[idx].filePath.ifEmpty { songs[idx].path }
-                return if (sp.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(sp)?.second ?: songs[idx].key else songs[idx].key
+                return if (sp.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(sp)?.second ?: songs[idx].key else songs[idx].key
             }
             fun lufsOfIdx(idx: Int): Float? {
                 val sp = songs[idx].filePath.ifEmpty { songs[idx].path }
@@ -6170,13 +6447,13 @@ private var xfadeBChorusMs = -1L
                     return@launch
                 }
                 Log.i(TAG, "DJ struct: analyzing ${fp.takeLast(28)} with ${if (kick != null) "KICK" else "BROADBAND"} envelope")
-                com.sdw.music.player.BpmKeyCache.init(this@MusicService)
-                val bpmF = com.sdw.music.player.BpmKeyCache.getEntry(fp)?.bpmFloat ?: 0f
+                com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this@MusicService)
+                val bpmF = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getEntry(fp)?.bpmFloat ?: 0f
                 // 【#3】降拍（beat-1）校正：用包络把首拍重锚到真音乐强拍。
                 // 全链路落点都从 Entry.firstBeatMs + 动态 grid 段首拍派生，二者在此统一重锚，
                 // 切歌即落在 beat-1 而非"native 检到的第一个拍"（MusicService 6503 已指出该隐患）。
                 // 与 #1 同门控：低 conf 跳过；包络/首拍缺失则不动（零退化、幂等）。
-                val cur = com.sdw.music.player.BpmKeyCache.getEntry(fp)
+                val cur = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getEntry(fp)
                 if (cur != null && cur.firstBeatMs > 0 && gridTrusted(fp)) {
                     val delta = com.sdw.music.player.core.audio.analysis.SongStructureAnalyzer
                         .downbeatDeltaBeats(cached, durMs, cur.firstBeatMs, cur.bpmFloat)
@@ -6191,7 +6468,7 @@ private var xfadeBChorusMs = -1L
                             while (nf < startL) nf += barMs
                             intArrayOf(seg[0], nf.toInt(), seg[2])
                         }
-                        com.sdw.music.player.BpmKeyCache.mergeFirstBeat(fp, newFirst, newGrid)
+                        com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeFirstBeat(fp, newFirst, newGrid)
                         Log.i(TAG, "DJ struct: downbeat re-anchor +$delta beats -> firstBeat=$newFirst ms (${fp.takeLast(20)})")
                     }
                 }
@@ -6224,9 +6501,9 @@ private var xfadeBChorusMs = -1L
                     }
                     kickIntro
                 }
-                if (tail > 0) com.sdw.music.player.BpmKeyCache.mergeStructure(fp, tailQuietMs = tail)
-                if (drop > 0) com.sdw.music.player.BpmKeyCache.mergeStructure(fp, dropMs = drop)
-                if (intro > 0) com.sdw.music.player.BpmKeyCache.mergeStructure(fp, introQuietMs = intro)
+                if (tail > 0) com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeStructure(fp, tailQuietMs = tail)
+                if (drop > 0) com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeStructure(fp, dropMs = drop)
+                if (intro > 0) com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeStructure(fp, introQuietMs = intro)
                 // 【#2】真实段落边界检测（纯包络法，零新 codec）：用整曲能量包络切出
                 // verse→chorus→bridge 分段，落点选择据此切在"换段处"而非"算出来的小节线"。
                 // 检不出（母带压平/水位拉不开）返回空 → 不写，调用方退回小节线吸附（无退化）。
@@ -6234,7 +6511,7 @@ private var xfadeBChorusMs = -1L
                 val gridOk = this@MusicService.gridTrusted(fp)
                 val sections = com.sdw.music.player.core.audio.analysis.SongStructureAnalyzer
                     .sectionBounds(cached, durMs, bpmF, drop, gridOk)
-                if (sections.isNotEmpty()) com.sdw.music.player.BpmKeyCache.mergeStructure(fp, sections = sections)
+                if (sections.isNotEmpty()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeStructure(fp, sections = sections)
                 Log.i(TAG, "DJ struct: ${fp.takeLast(28)} dur=$durMs bpm=$bpmF -> tailQuiet=$tail drop=$drop introQuiet=$intro sections=${sections.size} (no codec)")
                 // 【V8.430】先写独立缓存（无条件），再尝试写 BpmKeyCache（可能因无条目被丢弃）。
                 // 顺序很重要：UI 只等分析完成，不该被 BPM 扫描的进度绑架。
@@ -6245,7 +6522,7 @@ private var xfadeBChorusMs = -1L
                 if (tail <= 0 && drop <= 0 && intro <= 0) {
                     Log.w(TAG, "DJ struct: ${fp.takeLast(28)} 三项全未检出（母带可能被压平或首尾无明显安静段）")
                 }
-                if (tail > 0 || drop > 0 || intro > 0) com.sdw.music.player.BpmKeyCache.scheduleFlush()
+                if (tail > 0 || drop > 0 || intro > 0) com.sdw.music.player.core.audio.analysis.BpmKeyCache.scheduleFlush()
             } catch (t: Throwable) {
                 Log.w(TAG, "DJ struct failed: ${t.message}")
             } finally {
@@ -6256,10 +6533,10 @@ private var xfadeBChorusMs = -1L
 
     private fun ensureSongAnalyzed(path: String) {
         if (path.isBlank() || path.startsWith("content://")) return
-        com.sdw.music.player.BpmKeyCache.init(this)
-        val e = com.sdw.music.player.BpmKeyCache.getEntry(path)
-        val st = com.sdw.music.player.BpmKeyCache.getStructure(path)
-        val needBpm = e == null || e.engine < com.sdw.music.player.BpmKeyCache.ENGINE
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+        val e = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getEntry(path)
+        val st = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(path)
+        val needBpm = e == null || e.engine < com.sdw.music.player.core.audio.analysis.BpmKeyCache.ENGINE
         val needStruct = st.chorusMs < 0 || st.chorusEndMs < 0 || st.tailQuietMs < 0
         // 【V8.233】响度也要补：BPM 已新但响度没扫过的歌，播到它时必须顺手测一次，
         // 否则「正在播的这首」永远拿不到响度参数（只能等全库补扫排到它）。
@@ -6283,10 +6560,10 @@ private var xfadeBChorusMs = -1L
                     // 【V8.229】解码成功但 BPM 无效：写「墓碑」条目（engine=当前引擎），
                     // 让全库补扫前进，不无限重扫同一首；匹配侧把 40..220 外的 BPM 当未知处理。
                     // 【V8.233】解码成功但 BPM 无效：写墓碑（见上）。响度若还在则照常入库。
-                    com.sdw.music.player.BpmKeyCache.putEx(path, e?.bpm ?: -1, e?.key ?: "",
+                    com.sdw.music.player.core.audio.analysis.BpmKeyCache.putEx(path, e?.bpm ?: -1, e?.key ?: "",
                         e?.firstBeatMs ?: -1, e?.conf ?: 0f,
-                        com.sdw.music.player.BpmKeyCache.ENGINE, e?.grid ?: emptyList())
-                    com.sdw.music.player.BpmKeyCache.scheduleFlush()
+                        com.sdw.music.player.core.audio.analysis.BpmKeyCache.ENGINE, e?.grid ?: emptyList())
+                    com.sdw.music.player.core.audio.analysis.BpmKeyCache.scheduleFlush()
                     runCatching {
                         com.sdw.music.player.core.audio.dsp.LoudnessCache.init(this@MusicService)
                         if (com.sdw.music.player.core.audio.dsp.LoudnessCache.get(path) == null) {
@@ -6324,9 +6601,9 @@ private var xfadeBChorusMs = -1L
                 // 已有的 bpmF 冲掉（putEx 在 bpmF 非法时保留旧值，这里传 0 即可回退保留）
                 val bpmMilli = arr.getOrNull(tailIdx + 4) ?: 0
                 val bpmF = if (bpmMilli > 0) bpmMilli / 1000f else 0f
-                com.sdw.music.player.BpmKeyCache.putEx(path, bpm, key, firstBeat, conf, com.sdw.music.player.BpmKeyCache.ENGINE, grid, null, bpmF)
-                if (chorusMs > 0) com.sdw.music.player.BpmKeyCache.mergeStructure(path, chorusMs = chorusMs)
-                com.sdw.music.player.BpmKeyCache.scheduleFlush()
+                com.sdw.music.player.core.audio.analysis.BpmKeyCache.putEx(path, bpm, key, firstBeat, conf, com.sdw.music.player.core.audio.analysis.BpmKeyCache.ENGINE, grid, null, bpmF)
+                if (chorusMs > 0) com.sdw.music.player.core.audio.analysis.BpmKeyCache.mergeStructure(path, chorusMs = chorusMs)
+                com.sdw.music.player.core.audio.analysis.BpmKeyCache.scheduleFlush()
                 // 【V8.233】响度入库：无标签曲子靠它做归一化
                 com.sdw.music.player.core.audio.dsp.LoudnessCache.init(this@MusicService)
                 if (lufs100 != 0) {
@@ -6354,12 +6631,12 @@ private var xfadeBChorusMs = -1L
             } finally {
                 if (!settled) {
                     runCatching {
-                        val cur = com.sdw.music.player.BpmKeyCache.getEntry(path)
-                        if (cur == null || cur.engine < com.sdw.music.player.BpmKeyCache.ENGINE) {
-                            com.sdw.music.player.BpmKeyCache.putEx(path, cur?.bpm ?: -1, cur?.key ?: "",
+                        val cur = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getEntry(path)
+                        if (cur == null || cur.engine < com.sdw.music.player.core.audio.analysis.BpmKeyCache.ENGINE) {
+                            com.sdw.music.player.core.audio.analysis.BpmKeyCache.putEx(path, cur?.bpm ?: -1, cur?.key ?: "",
                                 cur?.firstBeatMs ?: -1, cur?.conf ?: 0f,
-                                com.sdw.music.player.BpmKeyCache.ENGINE, cur?.grid ?: emptyList())
-                            com.sdw.music.player.BpmKeyCache.scheduleFlush()
+                                com.sdw.music.player.core.audio.analysis.BpmKeyCache.ENGINE, cur?.grid ?: emptyList())
+                            com.sdw.music.player.core.audio.analysis.BpmKeyCache.scheduleFlush()
                         }
                         // 【V8.233】失败也占住响度位子，避免补扫无限重试坏文件
                         runCatching {
@@ -6384,7 +6661,7 @@ private var xfadeBChorusMs = -1L
     /** 【V8.264】设置页「立即全库分析」开关：旁路熄屏门控全速补扫；播放中仍自动暂停。 */
     fun setBackfillForce(on: Boolean) {
         backfillForce = on
-        com.sdw.music.player.core.AnalysisProgress.running.value = on
+        com.sdw.music.player.core.audio.analysis.AnalysisProgress.running.value = on
         Log.i(TAG, "BpmBackfill: force=$on")
     }
 
@@ -6405,7 +6682,7 @@ private var xfadeBChorusMs = -1L
         bpmBackfillStarted = true
         analysisScope.launch {
             com.sdw.music.player.core.audio.dsp.LoudnessCache.init(this@MusicService)
-            Log.i(TAG, "BpmBackfill: bulk scan started (engine=${com.sdw.music.player.BpmKeyCache.ENGINE}, loudness=${com.sdw.music.player.core.audio.dsp.LoudnessCache.size()} cached)")
+            Log.i(TAG, "BpmBackfill: bulk scan started (engine=${com.sdw.music.player.core.audio.analysis.BpmKeyCache.ENGINE}, loudness=${com.sdw.music.player.core.audio.dsp.LoudnessCache.size()} cached)")
             while (!isDestroyed) {
                 val songs = SongRepository.getSongs()
                 if (songs.isEmpty()) { delay(30000); continue }
@@ -6418,19 +6695,19 @@ private var xfadeBChorusMs = -1L
                 for (p0 in prio) {
                     val pp = p0.filePath.ifEmpty { p0.path }
                     if (pp.isBlank() || pp.startsWith("content://")) continue
-                    val pe = com.sdw.music.player.BpmKeyCache.getEntry(pp)
-                    if ((pe == null || pe.engine < com.sdw.music.player.BpmKeyCache.ENGINE)
+                    val pe = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getEntry(pp)
+                    if ((pe == null || pe.engine < com.sdw.music.player.core.audio.analysis.BpmKeyCache.ENGINE)
                         || com.sdw.music.player.core.audio.dsp.LoudnessCache.get(pp) == null
                     ) { stale = p0; break }
                 }
                 for (s in songs) {
                     val sp = s.filePath.ifEmpty { s.path }
                     if (sp.isBlank() || sp.startsWith("content://")) continue
-                    val e = com.sdw.music.player.BpmKeyCache.getEntry(sp)
+                    val e = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getEntry(sp)
                     // 【V8.229 修复死循环】过期判定只看引擎版本：离线分析只产出 BPM/key/grid/chorusMs，
                     // chorusEnd/tailQuiet 只有播放时实时预扫才有 —— 旧条件把它们也算进去，
                     // 导致每首分析完仍被判过期，循环永远卡在第一首上全库永不前进。
-                    val need = e == null || e.engine < com.sdw.music.player.BpmKeyCache.ENGINE
+                    val need = e == null || e.engine < com.sdw.music.player.core.audio.analysis.BpmKeyCache.ENGINE
                     // 【V8.233】响度也要全库扫一遍（同一次解码，不额外开销）
                     val needLufs = com.sdw.music.player.core.audio.dsp.LoudnessCache.get(sp) == null
                     if (need || needLufs) { staleCount++; if (stale == null) stale = s }
@@ -6440,8 +6717,8 @@ private var xfadeBChorusMs = -1L
                 val bulkAllowed = backfillForce ||
                     (isCharging() && !isPlaying() &&
                         !(getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive)
-                com.sdw.music.player.core.AnalysisProgress.stale.value = staleCount
-                com.sdw.music.player.core.AnalysisProgress.total.value = songs.size
+                com.sdw.music.player.core.audio.analysis.AnalysisProgress.stale.value = staleCount
+                com.sdw.music.player.core.audio.analysis.AnalysisProgress.total.value = songs.size
                 val prioPaths: Set<String>? = if (bulkAllowed) null else prio.mapNotNull { p0 ->
                     p0.filePath.ifEmpty { p0.path }.takeIf { it.isNotBlank() && !it.startsWith("content://") }
                 }.toSet()
@@ -6452,8 +6729,8 @@ private var xfadeBChorusMs = -1L
                 if (target == null) {
                     if (staleCount == 0) {
                         Log.i(TAG, "BpmBackfill: all ${songs.size} entries fresh, done")
-                        com.sdw.music.player.core.AnalysisProgress.stale.value = 0
-                        com.sdw.music.player.core.AnalysisProgress.total.value = songs.size
+                        com.sdw.music.player.core.audio.analysis.AnalysisProgress.stale.value = 0
+                        com.sdw.music.player.core.audio.analysis.AnalysisProgress.total.value = songs.size
                         if (backfillForce) setBackfillForce(false)
                         break
                     }
@@ -6492,7 +6769,7 @@ private var xfadeBChorusMs = -1L
     // B BPM 未知或未扫到首拍 → 原值返回（安全回退）
     // 【P2-2】动态 beatgrid：返回 targetMs 所在段的首拍相位(绝对 ms) 与段 BPM；无 grid → (-1, 0)
     private fun gridBeatAt(path: String, targetMs: Long): Pair<Long, Int> {
-        val g = com.sdw.music.player.BpmKeyCache.getGrid(path)
+        val g = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getGrid(path)
         if (g.size < 2) return Pair(-1L, 0)
         var chosen: IntArray? = null
         for (seg in g) {
@@ -6514,7 +6791,7 @@ private var xfadeBChorusMs = -1L
      * 与 [gridBeatAt] 保持同一套挑选规则（取 startMs <= targetMs 的最后一段，无则首段）。
      */
     private fun gridSegmentAt(path: String, targetMs: Long): IntArray? {
-        val g = com.sdw.music.player.BpmKeyCache.getGrid(path)
+        val g = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getGrid(path)
         if (g.isEmpty()) return null
         var chosen: IntArray? = null
         for (seg in g) {
@@ -6540,7 +6817,7 @@ private var xfadeBChorusMs = -1L
         val minConf = getSharedPreferences("settings", MODE_PRIVATE).getInt("crossfade_bpm_min_conf", 30)
         if (minConf <= 0) return true
         val thr = minConf / 10f
-        val c = com.sdw.music.player.BpmKeyCache.confOf(path)
+        val c = com.sdw.music.player.core.audio.analysis.BpmKeyCache.confOf(path)
         return c >= thr
     }
 
@@ -6568,7 +6845,7 @@ private var xfadeBChorusMs = -1L
     ): Long {
         if (idealStartMs <= 0) return idealStartMs
         if (path.isNotBlank()) {
-            com.sdw.music.player.BpmKeyCache.init(this)
+            com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
             if (gridTrusted(path)) {
                 val (gBeat, gBpm) = gridBeatAt(path, idealStartMs)
                 if (gBeat > 0 && gBpm in 40..220) {
@@ -6606,25 +6883,25 @@ private var xfadeBChorusMs = -1L
         val path = preSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
         if (path.isBlank()) return msLong
         if (!gridTrusted(path)) return msLong   // 【#1】低置信度：不吸附，回退非网格触发
-        com.sdw.music.player.BpmKeyCache.init(this)
-        val bpm = com.sdw.music.player.BpmKeyCache.get(path)?.first ?: 0
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+        val bpm = com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(path)?.first ?: 0
         if (bpm !in 40..220) return msLong
         // 【P2-2】动态 beatgrid：优先用 msLong 所在段的 BPM/相位
         val (gridBeat, gridBpm) = gridBeatAt(path, msLong)
         // 【v8.158】次选缓存首拍（新引擎按 kick 写入）；再次预扫值
-        val cachedBeat = com.sdw.music.player.BpmKeyCache.getFirstBeatMs(path)
+        val cachedBeat = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(path)
         val beat = if (gridBeat > 0) gridBeat else if (cachedBeat > 0) cachedBeat.toLong() else xfadeBFirstBeatMs
         if (beat <= 0L) return msLong
         // 【V8.304】拍长用浮点 tempo 算：整数 BPM 会把拍长量化（120 附近步进 0.5ms/拍），
         // 8 小节外累积 ~4ms —— 足以让 downbeat 对齐听感变差。整段用 Double 不取整。
         val bpmF = if (gridBpm in 40..220) gridBpm.toFloat()
-                   else com.sdw.music.player.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f } ?: bpm.toFloat()
+                   else com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f } ?: bpm.toFloat()
         val beatMs = 60000.0 / bpmF
         val k = Math.round((msLong - beat).toDouble() / beatMs)
         val snapped = (beat + k * beatMs).toLong()
         if (snapped <= 0L) return msLong
         if (kotlin.math.abs(snapped - msLong) > (beatMs * 0.5).toLong() + 1L) return msLong
-        if (snapped != msLong) Log.i(TAG, "Crossfade: B grid snap ${msLong}ms -> ${snapped}ms (beat=$beat bpm=%.2f cached=$cachedBeat segs=${com.sdw.music.player.BpmKeyCache.getGrid(path).size})".format(bpmF))
+        if (snapped != msLong) Log.i(TAG, "Crossfade: B grid snap ${msLong}ms -> ${snapped}ms (beat=$beat bpm=%.2f cached=$cachedBeat segs=${com.sdw.music.player.core.audio.analysis.BpmKeyCache.getGrid(path).size})".format(bpmF))
         return snapped
     }
 
@@ -6633,19 +6910,19 @@ private var xfadeBChorusMs = -1L
     private fun currentBeatInBar(p: OboeDirectPlayer): Int {
         val aPath = currentSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
         if (aPath.isBlank()) return -1
-        com.sdw.music.player.BpmKeyCache.init(this)
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
         val pos = p.getCurrentPositionMs()
         val (gBeat, gBpm) = gridBeatAt(aPath, pos)
-        val bpm = if (gBpm in 40..220) gBpm else com.sdw.music.player.BpmKeyCache.get(aPath)?.first ?: 0
+        val bpm = if (gBpm in 40..220) gBpm else com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(aPath)?.first ?: 0
         if (bpm !in 40..220) return -1
-        val cachedBeat = com.sdw.music.player.BpmKeyCache.getFirstBeatMs(aPath)
+        val cachedBeat = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(aPath)
         val anchor = if (gBeat > 0) gBeat
             else if (xfadeABeatPhaseMs > 0) xfadeABeatPhaseMs
             else if (cachedBeat > 0) cachedBeat.toLong()
             else 0L
         // 【V8.304】浮点 tempo 算拍长/小节长（整数 BPM 会量化 beatInBar 的判据）
         val bpmF = if (gBpm in 40..220) gBpm.toFloat()
-                   else com.sdw.music.player.BpmKeyCache.getBpmFloat(aPath).takeIf { it > 0f } ?: bpm.toFloat()
+                   else com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(aPath).takeIf { it > 0f } ?: bpm.toFloat()
         val beatMs = 60000.0 / bpmF
         val barMs = beatMs * 4.0
         var rel = (pos - anchor) % barMs
@@ -6673,18 +6950,18 @@ private var xfadeBChorusMs = -1L
         val song = currentSong ?: return false
         val path = song.filePath.ifEmpty { song.path }
         if (path.isBlank() || path.startsWith("content://")) return false
-        com.sdw.music.player.BpmKeyCache.init(this)
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
         // 拍长：优先动态 beatgrid 段 → 浮点 bpmF → 整数 bpm（与 snapBToBarGrid 同一口径）
         val pos = p.getCurrentPositionMs()
         val (gBeat, gBpm) = gridBeatAt(path, pos)
-        val bpm = if (gBpm in 40..220) gBpm else com.sdw.music.player.BpmKeyCache.get(path)?.first ?: 0
+        val bpm = if (gBpm in 40..220) gBpm else com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(path)?.first ?: 0
         if (bpm !in 40..220) return false
         val bpmF = if (gBpm in 40..220) gBpm.toFloat()
-                   else com.sdw.music.player.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f } ?: bpm.toFloat()
+                   else com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f } ?: bpm.toFloat()
         val anchor = when {
             gBeat > 0 -> gBeat
             xfadeABeatPhaseMs > 0 -> xfadeABeatPhaseMs
-            else -> com.sdw.music.player.BpmKeyCache.getFirstBeatMs(path).toLong()
+            else -> com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(path).toLong()
         }
         if (anchor <= 0L) return false
         val beatMs = 60000.0 / bpmF
@@ -6751,8 +7028,8 @@ private var xfadeBChorusMs = -1L
             val dr = djStructDrop
             if (i > 0 || o > 0 || dr > 0) return StructureMarks(i, o, dr)
         }
-        com.sdw.music.player.BpmKeyCache.init(this)
-        val st = com.sdw.music.player.BpmKeyCache.getStructure(path)
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+        val st = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(path)
         return StructureMarks(st.introQuietMs, st.tailQuietMs, st.dropMs)
     }
 
@@ -6766,18 +7043,18 @@ private var xfadeBChorusMs = -1L
         val song = currentSong ?: return emptyList()
         val path = song.filePath.ifEmpty { song.path }
         if (path.isBlank() || path.startsWith("content://")) return emptyList()
-        com.sdw.music.player.BpmKeyCache.init(this)
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
 
         val pos = p.getCurrentPositionMs()
         val (gBeat, gBpm) = gridBeatAt(path, pos)
-        val bpm = if (gBpm in 40..220) gBpm else com.sdw.music.player.BpmKeyCache.get(path)?.first ?: 0
+        val bpm = if (gBpm in 40..220) gBpm else com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(path)?.first ?: 0
         if (bpm !in 40..220) return emptyList()
         val bpmF = if (gBpm in 40..220) gBpm.toFloat()
-                   else com.sdw.music.player.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f } ?: bpm.toFloat()
+                   else com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f } ?: bpm.toFloat()
         val anchor = when {
             gBeat > 0 -> gBeat
             xfadeABeatPhaseMs > 0 -> xfadeABeatPhaseMs
-            else -> com.sdw.music.player.BpmKeyCache.getFirstBeatMs(path).toLong()
+            else -> com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(path).toLong()
         }
         if (anchor <= 0L) return emptyList()
 
@@ -6812,18 +7089,18 @@ private var xfadeBChorusMs = -1L
         val path = song.filePath.ifEmpty { song.path }
         if (path.isBlank() || path.startsWith("content://")) return false
         if (barIndex < 0) return false
-        com.sdw.music.player.BpmKeyCache.init(this)
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
 
         val pos = p.getCurrentPositionMs()
         val (gBeat, gBpm) = gridBeatAt(path, pos)
-        val bpm = if (gBpm in 40..220) gBpm else com.sdw.music.player.BpmKeyCache.get(path)?.first ?: 0
+        val bpm = if (gBpm in 40..220) gBpm else com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(path)?.first ?: 0
         if (bpm !in 40..220) return false
         val bpmF = if (gBpm in 40..220) gBpm.toFloat()
-                   else com.sdw.music.player.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f } ?: bpm.toFloat()
+                   else com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f } ?: bpm.toFloat()
         val anchor = when {
             gBeat > 0 -> gBeat
             xfadeABeatPhaseMs > 0 -> xfadeABeatPhaseMs
-            else -> com.sdw.music.player.BpmKeyCache.getFirstBeatMs(path).toLong()
+            else -> com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(path).toLong()
         }
         if (anchor <= 0L) return false
         val targetD = anchor + barIndex * (60000.0 / bpmF) * 4.0
@@ -6867,8 +7144,8 @@ private var xfadeBChorusMs = -1L
             val (aGridBeat, _) = gridBeatAt(aPath, aPos)
             val aAnchor = when {
                 aGridBeat > 0 -> aGridBeat
-                com.sdw.music.player.BpmKeyCache.getFirstBeatMs(aPath) > 0 ->
-                    com.sdw.music.player.BpmKeyCache.getFirstBeatMs(aPath).toLong()
+                com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(aPath) > 0 ->
+                    com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(aPath).toLong()
                 else -> 0L
             }
             // B 侧：入场点
@@ -6876,8 +7153,8 @@ private var xfadeBChorusMs = -1L
             val (bGridBeat, _) = gridBeatAt(bPath, bEntry)
             val bAnchor = when {
                 bGridBeat > 0 -> bGridBeat
-                com.sdw.music.player.BpmKeyCache.getFirstBeatMs(bPath) > 0 ->
-                    com.sdw.music.player.BpmKeyCache.getFirstBeatMs(bPath).toLong()
+                com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(bPath) > 0 ->
+                    com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(bPath).toLong()
                 else -> 0L
             }
             var aBeatInBar = -1; var aK = 0L; var aOffsetMs = 0L; var aFrac = 0.0
@@ -7038,7 +7315,7 @@ private var xfadeBChorusMs = -1L
     private fun camelotKeyOfSong(song: Song?): String {
         val sp = song?.let { it.filePath.ifEmpty { it.path } } ?: ""
         if (sp.isBlank()) return song?.key ?: ""
-        return com.sdw.music.player.BpmKeyCache.get(sp)?.second?.takeIf { it.isNotBlank() }
+        return com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(sp)?.second?.takeIf { it.isNotBlank() }
             ?: song?.key ?: ""
     }
 
@@ -7126,7 +7403,7 @@ private var xfadeBChorusMs = -1L
     private fun snapBEntryToSection(rawMs: Long, bPath: String): Long {
         if (rawMs <= 0L) return rawMs
         if (bPath.isBlank() || bPath.startsWith("content://")) return rawMs
-        val secs = com.sdw.music.player.BpmKeyCache.getStructure(bPath).sections
+        val secs = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(bPath).sections
         if (secs.isEmpty()) return rawMs
         var best = -1L
         var bestD = Long.MAX_VALUE
@@ -7164,7 +7441,7 @@ private var xfadeBChorusMs = -1L
         // 即 djay 的自然 cue 点，比 drop/chorus 更接近"从前奏/乐句头进"。人声优先（V8.472）已在上一步返回。
         val cueOn = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("crossfade_cue_entry", true)
         if (cueOn) {
-            val secs = com.sdw.music.player.BpmKeyCache.getStructure(path).sections
+            val secs = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(path).sections
             val cue = (secs.firstOrNull()?.startMs ?: 0).toLong()
             if (cue > 0L) {
                 Log.i(TAG, "B entry: cue=$cue ms (cue-aware, sections=${secs.size})")
@@ -7221,7 +7498,7 @@ private var xfadeBChorusMs = -1L
                         try { Thread.sleep(50) } catch (_: InterruptedException) {}
                         c = xfadeBChorusMs
                         if (c < 0 && path.isNotBlank()) {
-                            val cached = com.sdw.music.player.BpmKeyCache.getStructure(path).chorusMs
+                            val cached = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(path).chorusMs
                             if (cached > 0) { c = cached.toLong(); xfadeBChorusMs = c }
                         }
                     }
@@ -7252,9 +7529,9 @@ private var xfadeBChorusMs = -1L
         val path = song.filePath.ifEmpty { song.path }
         if (path.isBlank() || path.startsWith("content://")) return -1L
         val durMs = song.duration
-        com.sdw.music.player.BpmKeyCache.init(this)
-        val st = com.sdw.music.player.BpmKeyCache.getStructure(path)
-        val firstBeat = com.sdw.music.player.BpmKeyCache.getFirstBeatMs(path).toLong()
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+        val st = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getStructure(path)
+        val firstBeat = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(path).toLong()
 
         val picked = when {
             // 【V8.472】人声第一拍提到最前（与自动路径同口径）。
@@ -7286,15 +7563,15 @@ private var xfadeBChorusMs = -1L
         val path = preSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
         if (path.isBlank()) return msLong
         if (!gridTrusted(path)) return msLong   // 【#1】低置信度：不吸附，回退非网格触发
-        com.sdw.music.player.BpmKeyCache.init(this)
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
         // 【P2】拍号取该段自己的（旧数据缺省 4/4 → 与改造前完全一致）
         val segB = gridSegmentAt(path, msLong)
         val bpbB = beatsPerBarOf(segB)
         if (aBeatInBar !in 0 until bpbB) return snapBToBeatGrid(preSong, msLong)
         val (gBeat, gBpm) = gridBeatAt(path, msLong)
-        val bpm = if (gBpm in 40..220) gBpm else com.sdw.music.player.BpmKeyCache.get(path)?.first ?: 0
+        val bpm = if (gBpm in 40..220) gBpm else com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(path)?.first ?: 0
         if (bpm !in 40..220) return msLong
-        val cachedBeat = com.sdw.music.player.BpmKeyCache.getFirstBeatMs(path)
+        val cachedBeat = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(path)
         // 【P2】锚点 = 首拍 + 重拍偏移（旧数据偏移 0 → 与改造前一致）
         val dboB = downbeatOffsetOf(segB)
         val anchor = if (gBeat > 0) gBeat + dboB
@@ -7303,7 +7580,7 @@ private var xfadeBChorusMs = -1L
             else return msLong
         // 【V8.304】浮点 tempo 算拍长（整数 BPM 量化会让 ±32 拍乐句搜索的候选点整体偏移）
         val bpmF = if (gBpm in 40..220) gBpm.toFloat()
-                   else com.sdw.music.player.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f } ?: bpm.toFloat()
+                   else com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f } ?: bpm.toFloat()
         val beatMs = 60000.0 / bpmF
         // 【V8.221 Automix 乐句切入】开 = 优先吸附到 B 自己的 8 小节乐句起点（32 拍，
         // djay Automix 的 16/32 拍段落点切入）：±8 小节内取最近的乐句线，找不到再退回
@@ -7398,12 +7675,12 @@ private var xfadeBChorusMs = -1L
             if (path.isBlank() || path.startsWith("content://") || entryMs <= 0L) {
                 p.setPlInitPhase(-1f); return
             }
-            com.sdw.music.player.BpmKeyCache.init(this)
-            val bpmF = com.sdw.music.player.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f }
+            com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+            val bpmF = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(path).takeIf { it > 0f }
             if (bpmF == null || bpmF < 40f || bpmF > 220f) { p.setPlInitPhase(-1f); return }
             val beatMs = 60000.0 / bpmF
             val (gBeat, _) = gridBeatAt(path, entryMs)
-            val cachedBeat = com.sdw.music.player.BpmKeyCache.getFirstBeatMs(path)
+            val cachedBeat = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(path)
             val anchor = when {
                 gBeat > 0 -> gBeat
                 xfadeBFirstBeatMs > 0 -> xfadeBFirstBeatMs
@@ -7453,15 +7730,15 @@ private var xfadeBChorusMs = -1L
         try {
             val path = preSong?.filePath?.ifEmpty { preSong.path } ?: ""
             if (path.isBlank() || path.startsWith("content://")) return
-            com.sdw.music.player.BpmKeyCache.init(this)
-            val bpmF = com.sdw.music.player.BpmKeyCache.getBpmFloat(path)
+            com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+            val bpmF = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(path)
                 .takeIf { it >= 40f && it <= 220f } ?: return
             val beatMs = 60_000.0 / bpmF
             val (gBeat, _) = gridBeatAt(path, entryMs)
             val anchor = when {
                 gBeat > 0 -> gBeat
                 xfadeBFirstBeatMs > 0 -> xfadeBFirstBeatMs
-                else -> com.sdw.music.player.BpmKeyCache.getFirstBeatMs(path).toLong()
+                else -> com.sdw.music.player.core.audio.analysis.BpmKeyCache.getFirstBeatMs(path).toLong()
             }
             if (anchor < 0L) return
             MasterSyncShadow.solvePhase(entryMs, beatMs, anchor, xfDurMs)
@@ -7480,14 +7757,20 @@ private var xfadeBChorusMs = -1L
     private fun masterSyncDurAdjustMs(preSong: Song?, xfadeMs: Int): Int {
         if (!MasterSyncShadow.enabled) return 0
         if (xfadeMs <= 0) return 0
+        // 【V11.1 治本A】每次过渡前同步统一节拍器开关（默认 true=新口径；false=旧口径回退 AB 对比）。
+        // 读 settings 即时生效，无需重启；默认值与 MasterSyncShadow.unifiedClock 初值一致。
+        try {
+            MasterSyncShadow.unifiedClock = getSharedPreferences("settings", MODE_PRIVATE)
+                .getBoolean("crossfade_master_unified", true)
+        } catch (_: Throwable) {}
         return try {
             val path = preSong?.filePath?.ifEmpty { preSong.path } ?: ""
             if (path.isBlank()) {
                 Log.w(TAG, "P3 skip: blank path")
                 return 0
             }
-            com.sdw.music.player.BpmKeyCache.init(this)
-            val cachedBpmF = com.sdw.music.player.BpmKeyCache.getBpmFloat(path)
+            com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+            val cachedBpmF = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(path)
                 .takeIf { it >= 40f && it <= 220f }
             // 兜底：Song.filePath 有时是 content:// URI（SongRepository 有 fileUri.toString()
             // 的来源），而 BpmKeyCache 以真实文件路径为 key，直接查会 miss。
@@ -7522,9 +7805,9 @@ private var xfadeBChorusMs = -1L
         // 现在统一：**bars 优先**（与 UI 契约、与实际混音一致），只有 bars 无效时才回退秒数档。
         val bars = cfg.getInt("crossfade_bars", 4)
         if (bars in 1..32) {
-            com.sdw.music.player.BpmKeyCache.init(this)
+            com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
             val ap = currentSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
-            val rawBpm = if (ap.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(ap)?.first ?: 0 else 0
+            val rawBpm = if (ap.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(ap)?.first ?: 0 else 0
             // 用 correctedBpm 与 adaptiveXfadeDurInner 对齐（否则两处算出的拍长不同）
             val aBpm = correctedBpm(rawBpm)
             val bpmOk = aBpm in 40..220
@@ -7576,9 +7859,9 @@ private var xfadeBChorusMs = -1L
         val userDur = cfg.getInt("crossfade_duration_ms", 5000)
         // 【V8.152】按小节定义过渡长度（DJ 式 2/4/8 小节混音）
         val bars = cfg.getInt("crossfade_bars", 4)
-        com.sdw.music.player.BpmKeyCache.init(this)
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
         val ap = currentSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
-        val aBpm = correctedBpm(if (ap.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(ap)?.first ?: 0 else 0)
+        val aBpm = correctedBpm(if (ap.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(ap)?.first ?: 0 else 0)
         // 【V8.415】小节是唯一模式：秒数档 5/10/15s 已从设置 UI 删除。
         //   bars>0 时按小节折算，并**忽略**设备上可能残留的 duration_ms
         //   （老版本/备份恢复留下的值，否则又会盖掉小节 = V8.413 的老毛病）。
@@ -7601,7 +7884,7 @@ private var xfadeBChorusMs = -1L
         // 【V8.194】同样走归一；纯随机不搞 BPM 短混
         if (normalizeShuffleMode(cfg.getString("shuffle_mode", null)) != "bpm") return userDur
         val bPath = preSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
-        val bBpm = correctedBpm(if (bPath.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(bPath)?.first ?: 0 else 0)
+        val bBpm = correctedBpm(if (bPath.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(bPath)?.first ?: 0 else 0)
         if (bBpm !in 40..220) return userDur
         val diff = kotlin.math.abs(aBpm - bBpm)
         val driftCapMs = if (diff <= 0) userDur else (15000 / diff)
@@ -7630,8 +7913,8 @@ private var xfadeBChorusMs = -1L
     @Volatile private var bpmMedianCache: Int = -1
     private fun getBpmMedian(): Int {
         if (bpmMedianCache > 0) return bpmMedianCache
-        com.sdw.music.player.BpmKeyCache.init(this)
-        val list = com.sdw.music.player.BpmKeyCache.allBpms()
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+        val list = com.sdw.music.player.core.audio.analysis.BpmKeyCache.allBpms()
         if (list.isNotEmpty()) {
             val sorted = list.sorted()
             bpmMedianCache = sorted[sorted.size / 2]
@@ -7665,10 +7948,10 @@ private var xfadeBChorusMs = -1L
      *  旧条目无浮点值时回退整数 bpm（并做倍频校正），保证全库重扫前也不至于退化为 0。 */
     private fun beatTempoOf(path: String): Float {
         if (path.isBlank()) return 0f
-        com.sdw.music.player.BpmKeyCache.init(this)
-        val bpmF = com.sdw.music.player.BpmKeyCache.getBpmFloat(path)
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
+        val bpmF = com.sdw.music.player.core.audio.analysis.BpmKeyCache.getBpmFloat(path)
         if (bpmF > 0f) return correctedBpmF(bpmF)
-        val raw = com.sdw.music.player.BpmKeyCache.get(path)?.first ?: 0
+        val raw = com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(path)?.first ?: 0
         return correctedBpm(raw).toFloat()
     }
 
@@ -7707,7 +7990,7 @@ private var xfadeBChorusMs = -1L
             return BeatmatchParams(1.0f, 0f, 0f, phaseLock, false)
         val maxPct = cfg.getInt("crossfade_rubberband_max", 14)
         if (maxPct <= 0) return BeatmatchParams(1.0f, 0f, 0f, phaseLock, false)
-        com.sdw.music.player.BpmKeyCache.init(this)
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
         val ap = currentSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
         // 【V8.304】走 beatTempoOf：优先浮点 bpmF，全库重扫前自动回退整数 BPM。
         val aBpm = beatTempoOf(ap)
@@ -7719,8 +8002,8 @@ private var xfadeBChorusMs = -1L
         // 退回普通交叉淡化。未知（-1）也按不信任处理：BPM 都没有，对拍无从谈起。
         val minConf = cfg.getInt("crossfade_bpm_min_conf", 30)   // 标度 0~10，×10 存
         if (minConf > 0) {
-            val aConf = com.sdw.music.player.BpmKeyCache.confOf(ap)
-            val bConf = com.sdw.music.player.BpmKeyCache.confOf(bp)
+            val aConf = com.sdw.music.player.core.audio.analysis.BpmKeyCache.confOf(ap)
+            val bConf = com.sdw.music.player.core.audio.analysis.BpmKeyCache.confOf(bp)
             val thr = minConf / 10f
             if (aConf < thr || bConf < thr) {
                 Log.i(TAG, "beatmatch SKIP: low conf (A=$aConf B=$bConf < $thr) -> plain crossfade")
@@ -7790,13 +8073,13 @@ private var xfadeBChorusMs = -1L
     private fun djBeatMsFor(preSong: Song?): Float {
         var beatMs = 0f
         try {
-            com.sdw.music.player.BpmKeyCache.init(this)
+            com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
             var bpm = 0
             val aPath = currentSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
-            if (aPath.isNotBlank()) bpm = com.sdw.music.player.BpmKeyCache.get(aPath)?.first ?: 0
+            if (aPath.isNotBlank()) bpm = com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(aPath)?.first ?: 0
             if (bpm !in 40..220) {
                 val bPath = preSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
-                if (bPath.isNotBlank()) bpm = com.sdw.music.player.BpmKeyCache.get(bPath)?.first ?: 0
+                if (bPath.isNotBlank()) bpm = com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(bPath)?.first ?: 0
             }
             if (bpm in 40..220) beatMs = 60000f / bpm.toFloat()
         } catch (_: Throwable) {}
@@ -7807,7 +8090,7 @@ private var xfadeBChorusMs = -1L
     private fun correctedBpmOf(song: Song?): Int {
         song ?: return 0
         val path = song.filePath.ifEmpty { song.path }
-        val raw = if (path.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(path)?.first ?: song.bpm else song.bpm
+        val raw = if (path.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(path)?.first ?: song.bpm else song.bpm
         return correctedBpm(raw)
     }
 
@@ -8072,16 +8355,16 @@ private var xfadeBChorusMs = -1L
      */
     private fun pickTemplateSmart(preSong: Song?): Int {
         return try {
-            com.sdw.music.player.BpmKeyCache.init(this)
+            com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
 
             val aPath = currentSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
             val bPath = preSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
 
             val aEntry = aPath.takeIf { it.isNotBlank() }?.let {
-                com.sdw.music.player.BpmKeyCache.get(it)
+                com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(it)
             }
             val bEntry = bPath.takeIf { it.isNotBlank() }?.let {
-                com.sdw.music.player.BpmKeyCache.get(it)
+                com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(it)
             }
 
             val aBpm = correctedBpm(aEntry?.first ?: currentSong?.bpm ?: 0)
@@ -8173,10 +8456,10 @@ private var xfadeBChorusMs = -1L
         }
         var beatMs = 0f
         try {
-            com.sdw.music.player.BpmKeyCache.init(this)
+            com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
             var bpm = 0
             val aPath = currentSong?.let { it.filePath.ifEmpty { it.path } } ?: ""
-            if (aPath.isNotBlank()) bpm = com.sdw.music.player.BpmKeyCache.get(aPath)?.first ?: 0
+            if (aPath.isNotBlank()) bpm = com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(aPath)?.first ?: 0
             if (bpm in 40..220) beatMs = 60000f / bpm.toFloat()
         } catch (_: Throwable) {}
         if (oboeDirectPlayer == null) {
@@ -8237,7 +8520,7 @@ private var xfadeBChorusMs = -1L
             val head = if (curIdx > 0) list.subList(0, curIdx + 1)
             else (if (cur != null) listOf(cur) else emptyList())
             val tail = if (curIdx >= 0) list.subList(curIdx + 1, list.size) else list
-            val sortedTail = com.sdw.music.player.core.SongSorter.flowSort(tail)
+            val sortedTail = com.sdw.music.player.core.library.SongSorter.flowSort(tail)
             val next = head + sortedTail
             setServicePlaylist(next, playlistSource)
             Log.i(TAG, "FlowSort: reordered queue ${next.size} tracks (anchor idx=$curIdx)")
@@ -8262,7 +8545,7 @@ private var xfadeBChorusMs = -1L
      *  （djay 同款行为）。内部自动续播一律 fromUser=false，永不被本锁拦截。 */
     fun playNext(fromUser: Boolean = false) {
         crossfadeHandoff = !fromUser   // 自动接歌(fromUser=false)→不启用启动淡入；手动/首播→启用
-        com.sdw.music.player.BpmKeyCache.init(this)
+        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(this)
         val songs = servicePlaylist.ifEmpty { SongRepository.getSongs() }
         DebugLog.add(TAG, "playNext: servicePlaylist=${servicePlaylist.size} songs=${songs.size} curIdx=$currentIndex shuffle=$isShuffleMode")
         if (songs.isEmpty()) return

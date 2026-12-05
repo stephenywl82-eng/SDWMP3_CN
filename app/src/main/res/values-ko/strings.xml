@@ -602,4 +602,35 @@
 <string name="pv_mode_wave">파형</string>
 <string name="pv_mode_both">둘 다</string>
 <string name="pv_mode_none">없음</string>
+
+    <!-- [V9.62] Tape Deck theme -->
+    <string name="tape_title">Tape Deck</string>
+    <string name="tape_on">Tape mode · Filter on</string>
+    <string name="tape_off">Direct · Filter off</string>
+    <string name="tape_presets">Tape Formulation</string>
+    <string name="tape_presets_sub">TAPE FORMULATION // warm low-pass &amp; mechanical texture</string>
+    <string name="tape_filter_sat">Low-pass &amp; Tape Saturation</string>
+    <string name="tape_lpf">Low-pass Cutoff</string>
+    <string name="tape_noise">Tape Hiss</string>
+    <string name="tape_wow">Wow &amp; Flutter</string>
+    <string name="tape_sat">Magnetic Saturation</string>
+    <string name="tape_save_custom">Save Custom</string>
+    <string name="tape_not_playing">Not playing</string>
+    <string name="tape_theme">Body Theme</string>
+    <string name="tape_filter_on">Turn On Filter</string>
+    <string name="tape_filter_off">Turn Off Filter</string>
+    <string name="tape_type_ferric">Ferric (Type I)</string>
+    <string name="tape_type_chrome">Chrome (Type II)</string>
+    <string name="tape_type_metal">Metal (Type IV)</string>
+    <string name="tape_insert_cover">Insert Cover</string>
+    <string name="songlist_lenient_hint">스캔이 멈췄나요? 탭하여 호환 모드 켜고 다시 스캔</string>
+    <string name="settings_lenient_scan">유연한 스캔 모드</string>
+    <string name="settings_lenient_scan_desc">노래가 안 나오거나 스캔이 멈추는 샤오미/OEM ROM용. contentUri로 길이를 읽고 길이 불명 노래도 유지합니다.</string>
+    <string name="settings_full_disk_scan_hint">MediaStore가 비었거나 손상됐으면 파일 시스템을 직접 스캔합니다("모든 파일 액세스" 필요).</string>
+    <string name="settings_full_disk_scan">전체 스캔</string>
+    <string name="settings_full_disk_scan_need_permission">먼저 시스템 설정에서 "모든 파일 액세스"를 허용한 뒤 전체 스캔을 다시 누르세요.</string>
+    <string name="settings_full_disk_scanning">파일 시스템 전체 스캔 중...</string>
+    <string name="settings_full_disk_scanning_short">스캔 중...</string>
+    <string name="settings_full_disk_scan_done">전체 스캔 완료: %1$d곡 발견</string>
+    <string name="settings_full_disk_scan_failed">전체 스캔 실패</string>
 </resources>

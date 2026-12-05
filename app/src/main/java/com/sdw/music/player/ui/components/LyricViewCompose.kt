@@ -33,6 +33,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
@@ -47,11 +48,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sdw.music.player.ui.theme.SDWShapes
 import androidx.compose.ui.unit.sp
-import com.sdw.music.player.LyricLine
-import com.sdw.music.player.LrcParser
+import com.sdw.music.player.core.lyrics.LyricLine
+import com.sdw.music.player.core.lyrics.LrcParser
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlinx.coroutines.Job
@@ -92,7 +94,14 @@ fun LyricViewCompose(
     visibleLines: Int = 7,
     fadeColor: ComposeColor = MaterialTheme.colorScheme.surface,
     showTopFade: Boolean = true,
-    showBottomFade: Boolean = true
+    showBottomFade: Boolean = true,
+    // 【V10.5】行间距可配：全屏歌词字号28sp用默认16dp；平板横屏预览字号小、区域矮，
+    // 传更小间距(如2dp)让所有行完整放下，避免最后一行被 clipToBounds 裁一半。
+    linePadding: Dp = LINE_PADDING,
+    // 【V10.8】邻行淡出：手机横屏歌词区仅够显示约1.5行，边缘行被 clipToBounds 硬裁成半截。
+    // 开启后非中心行按距离降低 alpha，让被裁的行自然淡出（纯文字 alpha，无实色遮罩矩形边界）。
+    // 平板区域够高、全屏歌词页都不开，保持原样。
+    fadeNeighborLines: Boolean = false
 ) {
     val highlightTextSize = fontSize.sp
     val normalTextSize = (fontSize - 6).coerceAtLeast(12).sp
@@ -100,7 +109,7 @@ fun LyricViewCompose(
     val lineHeightSp = (fontSize * 1.28f).sp
 
     val density = LocalDensity.current
-    val lineHeightPx = with(density) { lineHeightSp.toPx() + LINE_PADDING.toPx() * 2f }
+    val lineHeightPx = with(density) { lineHeightSp.toPx() + linePadding.toPx() * 2f }
     val accent = ComposeColor(themeColor)
 
     // [V8.128] 帧率插值位置：仅在「逐字显示 + 播放中」时启动帧循环。
@@ -162,7 +171,9 @@ fun LyricViewCompose(
 
     // 渐隐遮罩颜色 = 背景色（默认 surface，全屏歌词传黑色与模糊背景融合）
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    // 【V10.3】裁剪到自身边界：歌词 Column 用 graphicsLayer translationY 做亚像素平滑滚动，
+    // 不裁剪时上移/拖动会溢出到组件外（平板横屏歌词区在标题下方，歌词会画到歌名后面重叠）。
+    Box(modifier = modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -224,7 +235,17 @@ fun LyricViewCompose(
 
                 val fontSizeSp = if (isCenter) highlightTextSize else normalTextSize
                 val fontWeight = if (isCenter) FontWeight.Normal else FontWeight.Normal
-                val targetColor = if (isCenter) ComposeColor.White else ComposeColor(0xA0FFFFFF)
+                // 【V10.8】邻行淡出系数：距中心越远越透明，被 clipToBounds 裁到的边缘行自然淡出。
+                // centerOffset=visibleLines/2；最外圈行的 alpha 降到约 0.06，肉眼几乎看不见裁切。
+                val neighborAlpha = if (fadeNeighborLines && centerOffset > 0) {
+                    val k = (distance.toFloat() / centerOffset.toFloat()).coerceIn(0f, 1f)
+                    (1f - k * 0.94f).coerceIn(0.06f, 1f)
+                } else 1f
+                val targetColor = if (isCenter) {
+                    ComposeColor.White.copy(alpha = neighborAlpha)
+                } else {
+                    ComposeColor(0xA0FFFFFF).copy(alpha = neighborAlpha)
+                }
                 val textColor by animateColorAsState(
                     targetValue = targetColor,
                     animationSpec = tween(320, easing = FastOutSlowInEasing),
@@ -247,7 +268,7 @@ fun LyricViewCompose(
                 )
 
                 val lineModifier = Modifier
-                    .padding(vertical = LINE_PADDING)
+                    .padding(vertical = linePadding)
                     .then(
                         if (isCenter) {
                             Modifier.graphicsLayer {

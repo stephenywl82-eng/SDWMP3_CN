@@ -30,8 +30,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import com.sdw.music.player.ThemeManager
-import com.sdw.music.player.WallpaperManager
+import com.sdw.music.player.ui.theme.ThemeManager
+import com.sdw.music.player.ui.theme.WallpaperManager
 
 /**
  * [M3 Expressive · 自动主题色] 主题色**不再写死**，全部从系统取「用户当前真正选中的主题色」。

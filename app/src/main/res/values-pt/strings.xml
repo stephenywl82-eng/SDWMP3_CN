@@ -602,4 +602,35 @@
 <string name="pv_mode_wave">Forma de onda</string>
 <string name="pv_mode_both">Ambos</string>
 <string name="pv_mode_none">Nenhum</string>
+
+    <!-- [V9.62] Tape Deck theme -->
+    <string name="tape_title">Tape Deck</string>
+    <string name="tape_on">Tape mode · Filter on</string>
+    <string name="tape_off">Direct · Filter off</string>
+    <string name="tape_presets">Tape Formulation</string>
+    <string name="tape_presets_sub">TAPE FORMULATION // warm low-pass &amp; mechanical texture</string>
+    <string name="tape_filter_sat">Low-pass &amp; Tape Saturation</string>
+    <string name="tape_lpf">Low-pass Cutoff</string>
+    <string name="tape_noise">Tape Hiss</string>
+    <string name="tape_wow">Wow &amp; Flutter</string>
+    <string name="tape_sat">Magnetic Saturation</string>
+    <string name="tape_save_custom">Save Custom</string>
+    <string name="tape_not_playing">Not playing</string>
+    <string name="tape_theme">Body Theme</string>
+    <string name="tape_filter_on">Turn On Filter</string>
+    <string name="tape_filter_off">Turn Off Filter</string>
+    <string name="tape_type_ferric">Ferric (Type I)</string>
+    <string name="tape_type_chrome">Chrome (Type II)</string>
+    <string name="tape_type_metal">Metal (Type IV)</string>
+    <string name="tape_insert_cover">Insert Cover</string>
+    <string name="songlist_lenient_hint">A digitalização travou? Toque para ativar modo compatível e digitalizar de novo</string>
+    <string name="settings_lenient_scan">Modo de digitalização flexível</string>
+    <string name="settings_lenient_scan_desc">Para ROMs Xiaomi/OEM que não mostram músicas ou travam. Lê a duração via content URI e mantém músicas sem duração.</string>
+    <string name="settings_full_disk_scan_hint">Se o MediaStore estiver vazio ou corrompido, digitalize o sistema de arquivos diretamente (precisa de Acesso a todos os arquivos).</string>
+    <string name="settings_full_disk_scan">Digitalização profunda</string>
+    <string name="settings_full_disk_scan_need_permission">Primeiro conceda "Acesso a todos os arquivos" nas configurações do sistema, depois toque em Digitalização profunda.</string>
+    <string name="settings_full_disk_scanning">Digitalizando o sistema de arquivos, aguarde...</string>
+    <string name="settings_full_disk_scanning_short">Digitalizando...</string>
+    <string name="settings_full_disk_scan_done">Digitalização concluída: %1$d músicas encontradas</string>
+    <string name="settings_full_disk_scan_failed">Falha na digitalização profunda</string>
 </resources>

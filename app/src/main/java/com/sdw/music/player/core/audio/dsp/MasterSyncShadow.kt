@@ -85,6 +85,16 @@ internal object MasterSyncShadow {
     var enabled: Boolean = false
 
     /**
+     * 【V11.1 治本A】统一节拍器口径开关（pref `crossfade_master_unified`，默认 true）。
+     * - true（新）：masterBeats 按固定 masterBpmF 推进，落点折算同口径 —— master 时间线
+     *   均匀连续，小节线间隔恒定，不受 SKIP 曲目 BPM 偏离影响。
+     * - false（旧）：masterBeats 按当前曲目 BPM 累加（历史行为，真机验证过 68% 改善）。
+     * 保留开关便于真机 AB 对比；MusicService 每次过渡前从 settings 同步此值。
+     */
+    @Volatile
+    var unifiedClock: Boolean = true
+
+    /**
      * 【P3】建议把过渡时长平移多少毫秒，才能让落点落在 master 的小节线上。
      *
      * 与 `solvePhase` 的区别：solvePhase 只观测不干预（影子），这个返回可直接施加的修正量。
@@ -110,23 +120,27 @@ internal object MasterSyncShadow {
         if (!enabled) return 0
         if (masterBpmF <= 0f || xfadeMs <= 0) return 0
         if (aBeatMs <= 0.0) return 0
-        // 【修正基准】过渡期间音频是按 A 轨的 BPM 在走的，所以"这段时长等于多少拍"
-        // 必须用 A 轨拍长折算，不能用固定的 masterBpmF。
-        // 旧代码用 masterBeatMs = 60000/masterBpmF 折算，一旦 A 轨速度偏离 master
-        // （实测 SKIP 的曲子有 90/93/98 BPM，偏离 10~21%）折算就整体偏掉，
-        // 表现为误差单向累积（实测 err 几乎全为正、平均 1.24 拍）。
-        val landingBeat = masterBeatsNow() + xfadeMs / aBeatMs
+        // 【V11.1 治本A·口径必须与 flushTo 自洽】
+        // 旧口径（unifiedClock=false）：masterBeats 按 A 轨 BPM 累加，过渡也按 A 轨速度走，
+        //   折算基准用 aBeatMs —— 真机验证过 68% 改善，但 SKIP 曲目切换处 master 时间线断层。
+        // 新口径（unifiedClock=true）：masterBeats 按固定 masterBpmF 累加（一条均匀时间线），
+        //   落点折算必须同样用 master 拍长，否则"时间线按 master 走、落点按 A 轨折算"两套尺子
+        //   又会产生单向累积。量化到整拍也用 master 拍长，令落点精确落在 master 小节线上。
+        // ⚠️ 历史教训：旧代码在"masterBeats 按 A 轨累加"的同时用 masterBpmF 折算 → 7 样本 err
+        //   全正、均值 1.24 拍。根因是两套口径不一致，而非"masterBpmF 本身不能用"。
+        val clockBeatMs = if (unifiedClock) 60_000.0 / masterBpmF else aBeatMs
+        val landingBeat = masterBeatsNow() + xfadeMs / clockBeatMs
         var e = landingBeat % 4.0
         if (e > 2.0) e -= 4.0
         if (e <= -2.0) e += 4.0
-        val idealMs = -e * aBeatMs
-        // idealMs/aBeatMs 就是 -e，这里保留显式除法只为让"量化到整拍"的意图可读
-        val nBeats = Math.round(idealMs / aBeatMs).toInt().coerceIn(-1, 1)
-        val adj = (nBeats * aBeatMs).toLong().toInt()
+        val idealMs = -e * clockBeatMs
+        // idealMs/clockBeatMs 就是 -e，保留显式除法只为让"量化到整拍"的意图可读
+        val nBeats = Math.round(idealMs / clockBeatMs).toInt().coerceIn(-1, 1)
+        val adj = (nBeats * clockBeatMs).toLong().toInt()
         Log.i(
             TAG,
-            "P3 adjust xf=%dms aBeat=%.1fms landingBeat=%.3f err=%+.3f beat ideal=%+.1fms -> %+dms (%+d beat)"
-                .format(xfadeMs, aBeatMs, landingBeat, e, idealMs, adj, nBeats)
+            "P3 adjust xf=%dms aBeat=%.1fms clockBeat=%.1fms unified=%b landingBeat=%.3f err=%+.3f beat ideal=%+.1fms -> %+dms (%+d beat)"
+                .format(xfadeMs, aBeatMs, clockBeatMs, unifiedClock, landingBeat, e, idealMs, adj, nBeats)
         )
         return adj
     }
@@ -162,13 +176,22 @@ internal object MasterSyncShadow {
         lastUpdateWallMs = now
     }
 
-    /** 按经过时间累加拍数（用当前曲目自身的 BPM，变速期间以 1.0 近似）。 */
+    /**
+     * 按经过时间累加 master 拍数。
+     *
+     * 【V11.1 治本A】统一节拍器：小节线判定是 `masterBeat % 4`，要求每条"拍"等长、跨曲目连续。
+     * 旧逻辑用当前曲目 BPM 累加，MASTER SKIP 曲目（偏离 master 10~21%）按自身速度走，
+     * 于是 master 时间线在曲目切换处断层、各段拍长不一 —— 这就是 Master Sync 残留误差
+     * （真机 0.36 拍）的主因。新口径固定用 masterBpmF 累加，整晚一条等长拍的时间线。
+     * unifiedClock=false 时保留旧口径（真机 AB 对比 / 回退）。
+     */
     @Synchronized
     private fun flushTo(nowWallMs: Long) {
         if (lastUpdateWallMs <= 0L || curBpmF <= 0f) return
         val dt = nowWallMs - lastUpdateWallMs
         if (dt <= 0L) return
-        val beatMs = 60_000.0 / curBpmF
+        val clockBpm = if (unifiedClock && masterBpmF > 0f) masterBpmF else curBpmF
+        val beatMs = 60_000.0 / clockBpm
         masterBeats += dt / beatMs
         lastUpdateWallMs = nowWallMs
     }

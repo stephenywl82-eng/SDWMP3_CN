@@ -44,7 +44,7 @@ import com.sdw.music.player.ui.components.AddToPlaylistSheet
 import com.sdw.music.player.ui.components.rememberSharedCoverPainter
 import com.sdw.music.player.ui.components.DefaultCoverImage
 import com.sdw.music.player.Song
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 import com.sdw.music.player.ui.components.glassSurface
 import com.sdw.music.player.ui.components.springPress
 import com.sdw.music.player.ui.components.ExpressiveWavyProgress
@@ -129,7 +129,14 @@ fun CoverEmbedScreen(
         embedding = embedding + song.id
         scope.launch {
             try {
-                val coverFile = withContext(Dispatchers.IO) { CoverDownloader.downloadCover(context, song.artist, song.album) }
+                // 【V10.2】缓存 key 用歌曲身份(title+filePath)，不再只靠 artist+album——
+                // 否则空 artist + 通用 album 名(Music/Download)的多首歌会共享同一张旧缓存封面。
+                val coverFile = withContext(Dispatchers.IO) {
+                    CoverDownloader.downloadCover(
+                        context, song.artist, song.album,
+                        cacheKey = songCacheKey(song), titleHint = song.title
+                    )
+                }
                 if (coverFile == null) {
                     Toast.makeText(context, R.string.cover_embed_not_found, Toast.LENGTH_SHORT).show()
                 } else {
@@ -167,7 +174,13 @@ fun CoverEmbedScreen(
         var errors = 0
         for ((idx, song) in list.withIndex()) {
             try {
-                val coverFile = withContext(Dispatchers.IO) { CoverDownloader.downloadCover(context, song.artist, song.album) }
+                // 【V10.2】同单曲嵌入：每首歌独立缓存 key，避免串图。
+                val coverFile = withContext(Dispatchers.IO) {
+                    CoverDownloader.downloadCover(
+                        context, song.artist, song.album,
+                        cacheKey = songCacheKey(song), titleHint = song.title
+                    )
+                }
                 if (coverFile != null) {
                     val result = withContext(Dispatchers.IO) {
                         AudioCoverEmbedder.embedCover(context, song.filePath, coverFile.readBytes())
@@ -434,6 +447,16 @@ fun CoverEmbedScreen(
             onDismiss = { longPressSong = null }
         )
     }
+}
+
+/**
+ * 【V10.2】封面下载缓存 key：用歌曲身份（标题 + 文件路径）算 hash，保证每首歌独立。
+ * 旧版只用 artist+album，空 artist + 通用 album 名会让几十首歌命中同一张缓存封面（串图）。
+ */
+private fun songCacheKey(song: Song): String {
+    var h = 0L
+    for (c in "${song.title}\u0000${song.filePath}") h = h * 31 + c.code
+    return java.lang.Long.toHexString(h)
 }
 
 /** 真查 albumArtUri 是否能读出图片（MediaStore 会为无封面 album 返回空流） */

@@ -1,7 +1,7 @@
 # Moto Music Premium（中文版 / 多语言）
 
 > Android 高保真本地无损音乐播放器，主打 **USB DAC 独占直通** 的 Bit-Perfect 输出。
-> 当前推荐安装 **`releases/apks/SDWMP4_R8磁带滤镜降噪版_v9.93_vc1000_20261202.apk`**（R8 混淆正式版，磁带滤镜 + 歌词/电平灯/多语言全套最新改动，versionCode 1000 / versionName 9.93，详见「版本与更新日志」与 `releases/README.md`）。上一代正式版 v9.60 仍保留作回退。
+> 当前推荐安装 **`releases/apks/SDWMP4_智能电台弧线风格R8版_v12.1_vc1017_20261205.apk`**（R8 混淆正式版，新增「智能电台」——以当前歌为种子一次规划整场无缝 Set，4 种能量弧线风格可切换（经典/平稳/渐进/过山车），含极简弧线可视化/种子歌单限定/Set 存档复用/跨轮去重/手动点歌同步；并含 DJ 队列预览不跳、Master Sync 统一节拍、POCO 扫描死锁根治全套改动，versionCode 1017 / versionName 10.9，详见「版本与更新日志」）。上一代 R8 正式版 `releases/apks/SDWMP4_智能电台P2P3完整R8版_v12.0_vc1017_20261205.apk` 仍保留作回退。
 
 ## 定位
 
@@ -16,7 +16,7 @@
 | 项目 | 值 |
 |------|------|
 | `applicationId` | `com.sdw.music.player.cn` |
-| `versionName` / `versionCode` | 9.93 / 1000（推荐产物 v9.93 R8 版，见 `releases/apks/`） |
+| `versionName` / `versionCode` | 10.9 / 1017（推荐产物 v12.1 R8 版，见 `releases/apks/`） |
 | `minSdk` / `targetSdk` / `compileSdk` | 24 / 35 / 37 |
 | 语言 | 9 种（10 个 locale：简中、繁中、English、Español、日本語、한국어、Français、Português、हिन्दी） |
 | 模块 | `:app`（主工程，约 188 个 Kotlin 文件）、`:analyzer`（音频分析） |
@@ -160,7 +160,11 @@ MVI + Hilt DI + StateFlow + Media3 MediaSession。
 ./gradlew assembleRelease
 ```
 
-产物：`app/build/outputs/apk/release/app-release.apk`
+产物：`app/build/outputs/apk/release/app-release.apk`（约 11MB，R8 混淆；对应推荐产物 `releases/apks/SDWMP4_智能电台弧线风格R8版_v12.1_vc1017_20261205.apk`）。
+
+> Release 编译提示：R8 完成后 AGP 的 `mergeReleaseComposeMapping` 会写约 90MB 的 `mapping.txt`，偶发「拒绝访问」时删掉 `app/build/outputs/mapping/release/mapping.txt` 再增量重跑即可（R8 产物已缓存，约 4 分钟）。
+
+> Release 编译前提：`proguard-rules.pro` 的 JNI keep 必须与 JNI 类真实 package 一致（当前为 `core.audio.engine.*` / `core.audio.analysis.*`），否则 R8 后播放会 `UnsatisfiedLinkError`；`mapping.txt` 里这几个类应显示「原名 -> 原名」。首次 release 编译会联网拉取 `org.jetbrains.kotlin:compose-group-mapping`（在 Maven Central，不在 Google Maven），需保证 Gradle 代理端口可用。
 
 > 注意：本公开仓库**不含 C++ 源码**，原生引擎位于私有子模块（见上文）。日常构建只需打 Kotlin/Compose 应用壳，预编译的 `liboboe_bridge.so` 已在 `jniLibs/` 中随 APK 发货。若需改动 native，须在取得私有子模块访问权后，用对应 NDK 构建脚本（NDK r25b）独立编译 `.so` 并拷回 `jniLibs/` 再打 APK；Gradle 的 `externalNativeBuild{cmake}` 目前为注释禁用状态。
 
@@ -168,10 +172,19 @@ MVI + Hilt DI + StateFlow + Media3 MediaSession。
 
 ## 版本与更新日志
 
-- **当前推荐安装**：`releases/apks/SDWMP4_R8磁带滤镜降噪版_v9.93_vc1000_20261202.apk`（11MB，R8 混淆正式版，versionCode 1000 / versionName 9.93，debug keystore 签名，v2 签名已验证，真机安装无崩溃）。R8 后 8 个磁带 JNI native 方法经 dex + so 符号双重确认原名保留。上一代 v9.60 正式版保留作回退。
-- 仓库 `versionName` / `versionCode`：9.93 / 1000（已随修复更新）；git log 有逐次修复记录。
+- **当前推荐安装**：`releases/apks/SDWMP4_智能电台弧线风格R8版_v12.1_vc1017_20261205.apk`（11MB，R8 混淆正式版，versionCode 1017 / versionName 10.9，debug keystore 签名，与 debug 版共享签名可覆盖安装，签名已验证）。
+  - R8 混淆后 8 个磁带 JNI native 方法（nativeSetTapeEnabled / nativeSetTapeParams / nativeResetTape / nativeIsTapeEnabled / nativeSetTapeTestSignal / nativeGetTapeTestLevel / nativeGetTapeRms 等）经 dex + so 符号双重确认原名保留，`-keepclasseswithmembernames native` 保底；设备实测 so 加载正常、无 `UnsatisfiedLinkError`。
+  - 内置 `liboboe_bridge.so` 含磁带滤镜独立输出段（详见下方 v9.61–v9.93）；native 源码仅在本地私有目录构建，不入库。
+  - 上一代 R8 正式版 `releases/apks/SDWMP4_R8混淆正式版_v9.60_20261130_2027.apk`（内置隐藏符号版 so，versionCode 967）仍保留作回退。
+- 仓库 `versionName` / `versionCode`：10.9 / 1017（沙箱限制沿用，功能为 v12.1 智能电台全套）；git log 有逐次修复记录。
 - 完整更新记录见 **`CHANGELOG.md`**（最新见 9.22，8.2 及更早同样收录）。其中几个值得注意的节点：
 
+  - **v12.1**：智能电台弧线风格可切换 + 两项打磨 —— 能量弧线支持 4 种风格（经典暖场到高峰 / 平稳背景 / 渐进走高 / 过山车大起伏），算法与 UI 共用同一曲线函数（看到的弧线就是听到的能量走向），设置页切换后即时重规划；另含**跨轮去重**（最近 60 首黑名单，续接不再绕回上一批歌）与**手动点歌同步**（队列点歌后游标同步、后续接在点的歌之后，幂等设计不误伤自动切歌）。✨ 键改为即时响应（点击立刻规划+Toast+高亮），DJ 走带键去圆形背景，弧线美化为主题色平滑曲线。
+  - **v12.0**：新增「智能电台」—— 选一首种子歌（或限定某个歌单），一次规划整场无缝 Set，交给现成 crossfade 引擎逐首消费，引擎零改动、只换「下一首从哪来」。`SetPlanner` 按 Camelot 和声兼容 + BPM 平滑 + LUFS 能量弧线（暖场→爬升→高峰→收尾）综合打分，全局去重、确定性规划（同种子同序列）；**P1** 核心编排 + DJ 模式 ✨ 一键入口；**P2** DJ 走带键上方极简能量弧线指示（游标 + 阶段名 + 进度）；**P3** 种子歌单限定曲库 + Set 存档保存/加载复用（存路径，重排后仍可还原）。电台模式与 shuffle/普通逻辑完全独立，关掉即回原行为。
+  - **v11.2**：DJ 队列「接下来怎么接」预览不再跳动 —— 去掉打开面板后每 5 秒用随机算法重算（同一首歌每轮随机出的三首都不同，像老虎机），改为打开时算一次即锁定、只在真正切歌时更新；真实切歌的随机选曲逻辑不变。
+  - **v11.1**：DJ Master Sync 统一节拍时钟（治本 A）—— `masterBeats` 按固定 master BPM 累加，SKIP 曲目（偏离主速 10~21%）不再让 `masterBeat % 4` 小节线断层，落点折算同口径自洽；设置页 DJ 折叠新增「统一节拍时钟」开关（默认开、可关掉回退旧口径做 AB 对比）。
+  - **v11.0**：POCO 扫描死锁根治（A+B）—— OEM 机型扫描阶段零本地 IO（跳过 `File.lastModified`/`probeDurationMs`/`containsVideoStream`/WAV 标签读取），退化成纯游标遍历；扫描锁改为带 token 的时间锁 + 20s 看门狗抢占陈旧锁，SKIPPED 返回已有缓存而非 0 首；新增首曲/每 50 首明细埋点。A/B 特化均在 `oemLenient` 分支内，正常机型（非 OEM）路径不受影响。
+  - **v10.9**：POCO/小米扫描跑不完根治 —— 扫描前 `BpmKeyCache.init` 前置（原来空 map 缓存形同虚设）、缓存命中跳过逐首 duration/BPM 探测、OEM 机型跳过本地路径探测、CAS 并发去重（重复下拉直接返缓存）；每 50 首进度 + SUMMARY 增加 `durCacheHits/durProbes/bpmCacheHits/bpmProbes/cost` 埋点，设置页「扫描日志」可查看/复制。含 v10.0–v10.8（bit-perfect 标识/播放位置记忆、Lyrico 大封面回刷、封面串图修复、平板/手机横屏歌词布局与裁切修复）。
   - **v9.93**：磁饱和默认过高导致噪音 —— native `drive=1+sat×3`，sat 越高 tanh 削波越重、谐波失真像噪音；三档预设 sat 从 0.18/0.30/0.45 降到 0.05/0.08/0.12（drive 2.35→1.36），自定义默认 0.16→0.08，参数迁移 v4 强制刷新旧值。不动 so。
   - **v9.92**：歌词屏智能显示 —— 能完整放下就静态居中不裁切，超长才跑马灯滚动；段间空格收紧、去右端暗角。
   - **v9.90**：复古电平灯按低音节拍跳 —— 低频段能量加权 RMS + 快起慢落包络 + 峰值保持，L/R 独立；不动 so。
@@ -179,7 +192,7 @@ MVI + Hilt DI + StateFlow + Media3 MediaSession。
   - **v9.87**：切歌动画去掉倾斜/透视改纯垂直；歌词改复古 LED 跑马灯无缝循环；R8 版已出。
   - **v9.78–v9.86**：卡带 1:1 实物几何复刻（双卷轴窗 + 封面标签 + 磁头开口 + 定位孔）、机械琴键、全屏沉浸、后台返回恢复磁带页、切歌抽出/放入动画；根治后台切回齿轮转速变慢。
   - **v9.73–v9.77**：VU 表替换为复古 LED 电平灯（直接对接音频诊断 `readBandLevels`，[21]/[22] 为 L/R RMS、[16] 为低频能量）。
-  - **v9.68–v9.72**：根治开启滤镜后全是白噪音没歌声 —— 根因是 `g_tapeEnabled` 加入 `dspHasActiveEffects()` 连带激活默认开着的 DTS/EQ/限幅等未初始化节点；改为磁带滤镜完全独立 output 段，绝不碰复杂 DSP 链。
+  - **v9.68–v9.72**：根治开启滤镜后全是白噪音没歌声 —— 根因是 `g_tapeEnabled` 加入 `dspHasActiveEffects()` 连带激活默认开着的 DTS/EQ/限幅等未初始化节点；改为磁带滤镜完全独立 output 段，绝不碰复杂 DSP 链。VU/RMS 同步修复。
   - **v9.61–v9.67**：新增磁带滤镜（低通 + 底噪 + wow/flutter + 磁饱和），默认关闭、旁路不影响原音链；独立磁带机页面（双卷轴、VU/LED、磁带类型预设、BYPASS、参数滑块、播放控制）；修正 JNI `extern "C"` 符号导出与 R8 keep。
   - **v9.60**：外部 app（Lyrico 等）以 MediaStore content URI 调起播放时封面空白 —— `buildSongFromUri` 原来把 `albumArtUri` 写死为空，改为从 `ALBUM_ID` 构造 albumart URI。
   - **v9.59**：QRC 方括号逐字歌词 `[mm:ss.mmm]词…` 解析错乱 —— `LrcParser` 新增方括号逐字识别，兼容 Lyrico 写入格式。

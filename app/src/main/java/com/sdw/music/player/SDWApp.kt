@@ -1,4 +1,10 @@
 package com.sdw.music.player
+import com.sdw.music.player.core.data.SongRepository
+import com.sdw.music.player.core.util.CrashHandler
+import com.sdw.music.player.core.util.MemoryManager
+import com.sdw.music.player.ui.theme.WallpaperManager
+import com.sdw.music.player.ui.theme.ThemeManager
+import com.sdw.music.player.core.config.AppLanguageManager
 import com.sdw.music.player.core.audio.dsp.AutoEqPresetStore
 import com.sdw.music.player.core.audio.dsp.LoudnessCache
 import com.sdw.music.player.core.audio.playback.MusicService
@@ -24,6 +30,9 @@ class SDWApp : Application() {
         // 挂上后崩一次即写 filesDir/music_pro_crash.log，可 adb run-as 拉取定位。
         runCatching { CrashHandler.install(this) }
             .onFailure { android.util.Log.e("SDWApp", "CrashHandler install failed", it) }
+        // [V9.99] 扫描诊断日志：尽早初始化，确保冷启动扫描的日志也能落盘
+        runCatching { com.sdw.music.player.core.util.ScanLog.init(this) }
+            .onFailure { android.util.Log.e("SDWApp", "ScanLog init failed", it) }
         // 恢复用户选择的语言（必须在任何 UI 初始化前）
         runCatching { AppLanguageManager.applyStored(this) }
         // 恢复用户选择的主题（浅色/深色）

@@ -1,4 +1,4 @@
-﻿package com.sdw.music.player.lyric
+﻿package com.sdw.music.player.core.lyrics
 import com.sdw.music.player.core.audio.metadata.LyricsEmbedder
 import com.sdw.music.player.core.audio.engine.UsbDacManager
 import com.sdw.music.player.core.audio.metadata.WavCoverReader
@@ -6,7 +6,7 @@ import com.sdw.music.player.core.audio.metadata.WavCoverReader
 import android.content.Context
 import android.util.Log
 import com.sdw.music.player.Song
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow

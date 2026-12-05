@@ -1,6 +1,8 @@
-﻿package com.sdw.music.player
+﻿package com.sdw.music.player.core.lyrics
 import com.sdw.music.player.core.audio.analysis.MediaProbe
 import com.sdw.music.player.core.audio.engine.UsbDacManager
+import com.sdw.music.player.core.data.SongRepository
+import com.sdw.music.player.Song
 
 
 
@@ -12,7 +14,7 @@ import android.net.Uri
 
 import android.util.Log
 
-import com.sdw.music.player.lyric.LrcPaths
+import com.sdw.music.player.core.lyrics.LrcPaths
 
 import kotlinx.coroutines.Dispatchers
 
@@ -483,7 +485,7 @@ object LyricUtils {
 
         return@withContext try {
 
-            val repository = com.sdw.music.player.lyric.LyricRepository.getInstance(context)
+            val repository = com.sdw.music.player.core.lyrics.LyricRepository.getInstance(context)
 
             val query = if (song.artist.isNotBlank() && !SongRepository.isPlaceholderArtist(song.artist))
 

@@ -22,7 +22,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import com.sdw.music.player.R
-import com.sdw.music.player.WallpaperManager
+import com.sdw.music.player.ui.theme.WallpaperManager
 import com.sdw.music.player.ui.theme.DarkBg
 import com.sdw.music.player.ui.theme.sdwEffectiveLight
 import kotlinx.coroutines.Dispatchers
@@ -112,7 +112,11 @@ fun WallpaperBackground() {
     // 强度/尺寸都是单行可调参数，用户觉得淡了/小了直接改这里。
     val base = if (light) Color(0xFFF5F5F7) else DarkBg
     val logoTint = if (light) Color(0xFF1A1A1C) else Color.White
-    val logoAlpha = if (light) 0.10f else 0.16f
+    // [2026-11-30 · M3E 精修] 水印减弱：深色 0.16→0.09、尺寸 300→248dp。
+    // 原来铺满屏中间、滚动时压在列表文字上发糊；缩小+减淡后仍是用户要的品牌标记，
+    // 但退居"背景层"，不再和内容抢对比度。强度/尺寸仍是单行可调，觉得淡了直接改这里。
+    val logoAlpha = if (light) 0.07f else 0.09f
+    val logoSize = 248.dp
 
     Box(
         modifier = Modifier.fillMaxSize().background(base),
@@ -121,7 +125,7 @@ fun WallpaperBackground() {
         Image(
             painter = painterResource(R.drawable.ic_notif_brand),
             contentDescription = null,
-            modifier = Modifier.size(300.dp),
+            modifier = Modifier.size(logoSize),
             colorFilter = ColorFilter.tint(logoTint),
             alpha = logoAlpha
         )

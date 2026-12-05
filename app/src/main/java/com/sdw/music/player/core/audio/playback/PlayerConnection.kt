@@ -14,8 +14,8 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.sdw.music.player.Song
-import com.sdw.music.player.SongRepository
-import com.sdw.music.player.FileLog
+import com.sdw.music.player.core.data.SongRepository
+import com.sdw.music.player.core.util.FileLog
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -73,6 +73,10 @@ class PlayerConnection(private val context: Context) {
 
     private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
     val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
+
+    // 【V12.0 P2】电台进度（Service → UI）
+    private val _radioProgress = MutableStateFlow(com.sdw.music.player.core.audio.playback.RadioProgress())
+    val radioProgress: StateFlow<com.sdw.music.player.core.audio.playback.RadioProgress> = _radioProgress.asStateFlow()
 
     private val _songList = MutableStateFlow<List<Song>>(emptyList())
     val songList: StateFlow<List<Song>> = _songList.asStateFlow()
@@ -349,6 +353,11 @@ class PlayerConnection(private val context: Context) {
         repeatSyncJob = scope.launch {
             MusicService.repeatModeFlow.collect { mode ->
                 _repeatMode.value = mode
+            }
+        }
+        scope.launch {
+            MusicService.radioProgressFlow.collect { progress ->
+                _radioProgress.value = progress
             }
         }
     }

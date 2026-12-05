@@ -1,10 +1,10 @@
-﻿package com.sdw.music.player.lyric
+﻿package com.sdw.music.player.core.lyrics
 
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import com.sdw.music.player.LrcParser
-import com.sdw.music.player.LyricLine
+import com.sdw.music.player.core.lyrics.LrcParser
+import com.sdw.music.player.core.lyrics.LyricLine
 import com.sdw.music.player.Song
 import okhttp3.OkHttpClient
 import okhttp3.Request

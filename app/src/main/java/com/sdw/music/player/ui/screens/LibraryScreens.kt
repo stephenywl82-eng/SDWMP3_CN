@@ -1,5 +1,6 @@
 package com.sdw.music.player.ui.screens
 
+import com.sdw.music.player.Song
 // [UI-TIDY] 原名 PlaceholderScreens.kt，有误导性：这里装的是真实页面（文件夹列表 / 文件夹详情 / 歌单列表），
 // 不是占位页。改名为 LibraryScreens.kt。
 import androidx.compose.foundation.clickable
@@ -32,10 +33,10 @@ import coil.compose.AsyncImage
 import androidx.compose.foundation.combinedClickable
 import com.sdw.music.player.ui.components.DefaultCoverImage
 import com.sdw.music.player.ui.components.rememberSharedCoverPainter
-import com.sdw.music.player.SongRepository
-import com.sdw.music.player.Playlist
+import com.sdw.music.player.core.data.SongRepository
+import com.sdw.music.player.core.library.Playlist
 import androidx.compose.foundation.ExperimentalFoundationApi
-import com.sdw.music.player.PlaylistManager
+import com.sdw.music.player.core.library.PlaylistManager
 import androidx.compose.ui.res.stringResource
 import com.sdw.music.player.R
 import com.sdw.music.player.ui.components.AddToPlaylistSheet
@@ -59,14 +60,14 @@ fun FolderListScreen(
     var longPressSong by remember { mutableStateOf<com.sdw.music.player.Song?>(null) }
     // Observe foldersVersion so folder list + counts refresh after scan/delete
     LaunchedEffect(Unit) {
-        com.sdw.music.player.SongRepository.foldersVersion.collect { v ->
+        com.sdw.music.player.core.data.SongRepository.foldersVersion.collect { v ->
             foldersVersion = v
         }
     }
 
     // 根视图：列出所有存储卷根（主存储 + SD 卡），点进去才是目录树
     val volumeRoots = remember(foldersVersion) {
-        com.sdw.music.player.SongRepository.getStorageVolumeRoots()
+        com.sdw.music.player.core.data.SongRepository.getStorageVolumeRoots()
     }
 
     Scaffold(
@@ -104,13 +105,13 @@ fun FolderListScreen(
                 item { Spacer(Modifier.height(8.dp)) }
                 itemsIndexed(volumeRoots, key = { _, r -> r }) { _, root ->
                     val directSongCount = remember(root, foldersVersion) {
-                        com.sdw.music.player.SongRepository.getDirectSongsIn(root).size
+                        com.sdw.music.player.core.data.SongRepository.getDirectSongsIn(root).size
                     }
                     val subfolderCount = remember(root, foldersVersion) {
-                        com.sdw.music.player.SongRepository.getSubfoldersOf(root).size
+                        com.sdw.music.player.core.data.SongRepository.getSubfoldersOf(root).size
                     }
                     val totalSongCount = remember(root, foldersVersion) {
-                        com.sdw.music.player.SongRepository.getSongsInFolder(root).size
+                        com.sdw.music.player.core.data.SongRepository.getSongsInFolder(root).size
                     }
                     val rootLabel = rootName(root)
 
@@ -446,20 +447,20 @@ fun FolderDetailScreen(
 ) {
     var foldersVersion by remember { mutableStateOf(0L) }
     LaunchedEffect(Unit) {
-        com.sdw.music.player.SongRepository.foldersVersion.collect { v ->
+        com.sdw.music.player.core.data.SongRepository.foldersVersion.collect { v ->
             foldersVersion = v
         }
     }
 
     val subfolders = remember(folderPath, foldersVersion) {
-        com.sdw.music.player.SongRepository.getSubfoldersOf(folderPath)
+        com.sdw.music.player.core.data.SongRepository.getSubfoldersOf(folderPath)
     }
     val directSongs = remember(folderPath, foldersVersion) {
-        com.sdw.music.player.SongRepository.getDirectSongsIn(folderPath)
+        com.sdw.music.player.core.data.SongRepository.getDirectSongsIn(folderPath)
     }
     // 播放本文件夹（含所有子目录）
     val allSongs = remember(folderPath, foldersVersion) {
-        com.sdw.music.player.SongRepository.getSongsInFolder(folderPath)
+        com.sdw.music.player.core.data.SongRepository.getSongsInFolder(folderPath)
     }
 
     val folderName = folderPath.substringAfterLast('/')
@@ -467,7 +468,7 @@ fun FolderDetailScreen(
     var longPressFolder by remember { mutableStateOf<String?>(null) }
     // 长按的文件夹的递归歌曲集（弹批量加歌单用）；key 含 longPressFolder 保证切换长按对象时重算
     val longPressFolderSongs = remember(folderPath, foldersVersion, longPressFolder) {
-        longPressFolder?.let { com.sdw.music.player.SongRepository.getSongsInFolder(it) } ?: emptyList()
+        longPressFolder?.let { com.sdw.music.player.core.data.SongRepository.getSongsInFolder(it) } ?: emptyList()
     }
 
     Scaffold(
@@ -522,7 +523,7 @@ fun FolderDetailScreen(
                     itemsIndexed(subfolders, key = { _, s -> s }) { _, sub ->
                         val subName = sub.substringAfterLast('/')
                         val subSongCount = remember(sub, foldersVersion) {
-                            com.sdw.music.player.SongRepository.getSongsInFolder(sub).size
+                            com.sdw.music.player.core.data.SongRepository.getSongsInFolder(sub).size
                         }
                         // [V8.115] 统一玻璃语言。
                         val subInteraction = remember { MutableInteractionSource() }

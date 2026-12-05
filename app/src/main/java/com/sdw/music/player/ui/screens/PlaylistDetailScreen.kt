@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
-import com.sdw.music.player.Playlist
-import com.sdw.music.player.PlaylistManager
+import com.sdw.music.player.core.library.Playlist
+import com.sdw.music.player.core.library.PlaylistManager
 import com.sdw.music.player.ui.components.DefaultCoverImage
 import com.sdw.music.player.ui.components.rememberSharedCoverPainter
 import com.sdw.music.player.ui.components.AddToPlaylistSheet
@@ -40,8 +40,8 @@ import com.sdw.music.player.ui.components.DetailHero
 import com.sdw.music.player.ui.components.LibraryEmptyState
 import com.sdw.music.player.ui.components.LibraryRow
 import com.sdw.music.player.Song
-import com.sdw.music.player.core.SongSorter
-import com.sdw.music.player.core.EnergyColor
+import com.sdw.music.player.core.library.SongSorter
+import com.sdw.music.player.ui.theme.EnergyColor
 import com.sdw.music.player.ui.components.BpmBadge
 import com.sdw.music.player.ui.components.springPress
 import com.sdw.music.player.ui.components.SDWAlertDialog

@@ -37,13 +37,34 @@ object CoverDownloader {
     fun coverCacheDir(context: Context): File =
         File(context.getExternalFilesDir(null), "covers").also { it.mkdirs() }
 
-    /** 下载封面，命中缓存直接返回；否则 iTunes → MusicBrainz 兜底，失败返回 null */
-    fun downloadCover(context: Context, artist: String, album: String): File? {
-        val hashName = cacheName(artist, album)
+    /**
+     * 下载封面，命中缓存直接返回；否则 iTunes → MusicBrainz 兜底，失败返回 null。
+     * 【V10.2】cacheKey 必须是能区分歌曲的身份串（推荐 title + filePath 的 hash）。
+     * 旧版只用 cacheName(artist, album)：当 artist 为空、album 是 "Music"/"Download"
+     * 这类通用文件夹名时，大量不同的歌算出同一个 key，全部命中同一张旧缓存
+     * （用户反馈「给新歌下载总是写入上次那张 k-pop 封面」）。传了 cacheKey 就用它
+     * 做缓存文件名，彻底隔离每首歌；不传则回退旧 key 以兼容其他调用。
+     */
+    fun downloadCover(
+        context: Context,
+        artist: String,
+        album: String,
+        cacheKey: String = "",
+        titleHint: String = ""
+    ): File? {
+        val hashName = if (cacheKey.isNotBlank()) "song_$cacheKey" else cacheName(artist, album)
         val cached = File(coverCacheDir(context), "$hashName.jpg")
         if (cached.exists() && cached.length() > 1024) return cached
 
-        val encoded = URLEncoder.encode("$artist $album", "UTF-8")
+        // 【V10.2】搜索词：artist 为空时用歌名补全，避免空 artist + 通用 album 名
+        // 搜到无关热门专辑（旧版这就是串成 k-pop 封面的帮凶）。album 是通用文件夹名
+        // （Music/Download/WeChat/Telegram）时也忽略，只用歌名搜。
+        val effectiveArtist = if (artist.isBlank()) titleHint.trim() else artist.trim()
+        val genericAlbums = setOf("music", "download", "downloads", "wechat", "weixin", "telegram", "音乐", "记录和簿")
+        val effectiveAlbum = if (album.trim().lowercase() in genericAlbums) "" else album.trim()
+        val term = listOf(effectiveArtist, effectiveAlbum).filter { it.isNotBlank() }.distinct().joinToString(" ")
+        if (term.isBlank()) return null
+        val encoded = URLEncoder.encode(term, "UTF-8")
         // iTunes 优先
         try {
             val url = "https://itunes.apple.com/search?term=$encoded&media=music&entity=album&limit=5"

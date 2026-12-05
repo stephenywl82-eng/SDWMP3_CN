@@ -1,4 +1,5 @@
 package com.sdw.music.player.ui.viewmodel
+import com.sdw.music.player.core.util.FileLog
 import com.sdw.music.player.core.audio.dsp.EqualizerManager
 import com.sdw.music.player.core.audio.playback.MusicService
 import com.sdw.music.player.core.audio.playback.PlayerConnection
@@ -14,7 +15,7 @@ import androidx.media3.common.Player
 import com.sdw.music.player.Song
 import com.sdw.music.player.util.LyricoResultExtras
 import com.sdw.music.player.util.hasLyricoEditExtras
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,9 +24,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import com.sdw.music.player.MemoryManager
+import com.sdw.music.player.core.util.MemoryManager
 import com.sdw.music.player.widget.MusicWidgetProvider
-import com.sdw.music.player.lyric.LyricRepository
+import com.sdw.music.player.core.lyrics.LyricRepository
 import com.sdw.music.player.core.model.PlayerPersistedState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -75,6 +76,9 @@ data class PlayerState(
     val durationMs: Long = 0L,
     val shuffleEnabled: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    // 【V12.0 P2】智能电台进度（弧线阶段/游标/总数），仅 DJ 模式下显示
+    val radioProgress: com.sdw.music.player.core.audio.playback.RadioProgress =
+        com.sdw.music.player.core.audio.playback.RadioProgress(),
     val showEqSheet: Boolean = false,
     val accentColor: Long = 0L,  // 0 = no cover color, PlayerScreen falls back to system primary
     // 【V8.207】accentColor 是从哪张封面提的（提取成功或已确认提不到，都记为这首歌）。
@@ -111,6 +115,11 @@ class PlayerViewModel @Inject constructor(
     companion object {
         @Volatile var skipInitScan = false
     }
+
+    // [V10.0] 进程恢复续播：记住"上次播放的歌 + 位置"，与"启动时自动播放"开关解绑。
+    // 真正播放到该首歌（Service prepare 完成、currentSong 下发）时再 seek，避免 seek 打到未 prepare 的 player。
+    private var pendingResumeSongId: Long = -1L
+    private var pendingResumePosMs: Long = 0L
 
     // === Hot flows: high-frequency updates that must NOT trigger full tree recomposition ===
     private val _positionMs = MutableStateFlow(0L)
@@ -264,7 +273,7 @@ class PlayerViewModel @Inject constructor(
             try {
                 var n = 0
                 connection.currentPositionMs.collect { pos ->
-                    if (n < 5) { com.sdw.music.player.FileLog.log("VM", "positionMs=$pos"); n++ }
+                    if (n < 5) { com.sdw.music.player.core.util.FileLog.log("VM", "positionMs=$pos"); n++ }
                     _positionMs.value = pos
                 }
             } catch (e: Exception) {
@@ -275,7 +284,7 @@ class PlayerViewModel @Inject constructor(
             try {
                 var n = 0
                 connection.durationMs.collect { dur ->
-                    if (n < 5) { com.sdw.music.player.FileLog.log("VM", "durationMs=$dur"); n++ }
+                    if (n < 5) { com.sdw.music.player.core.util.FileLog.log("VM", "durationMs=$dur"); n++ }
                     _durationMs.value = dur
                 }
             } catch (e: Exception) {
@@ -304,6 +313,19 @@ class PlayerViewModel @Inject constructor(
                         }
                         // 保存当前播放歌曲ID（用于杀进程后恢复）
                         playerStateStore.saveQuickState(it.id, _positionMs.value)
+                        // [V10.0] 位置记忆（与自动播放解绑）：非自动播放时，用户点播的正是"上次那首歌"，
+                        // 且 pending 未被自动播放分支消费 → 延迟 seek 到上次位置（等 player prepare），
+                        // 并立即回写存储，避免下方 collect 把 0 位置覆盖掉。只恢复一次。
+                        if (pendingResumeSongId == it.id && pendingResumePosMs > 1000) {
+                            val resumePos = pendingResumePosMs
+                            pendingResumeSongId = -1L
+                            pendingResumePosMs = 0L
+                            playerStateStore.saveQuickState(it.id, resumePos)
+                            viewModelScope.launch {
+                                kotlinx.coroutines.delay(400L)
+                                connection.seekTo(resumePos)
+                            }
+                        }
                         // 自动SearchLyrics
                         if (it.title.isNotBlank() && it.artist.isNotBlank()) {
                             viewModelScope.launch {
@@ -377,6 +399,15 @@ class PlayerViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 android.util.Log.e("PlayerViewModel", "repeatMode collect failed", e)
+            }
+        }
+        viewModelScope.launch {
+            try {
+                connection.radioProgress.collect { progress ->
+                    _state.update { it.copy(radioProgress = progress) }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("PlayerViewModel", "radioProgress collect failed", e)
             }
         }
         viewModelScope.launch {
@@ -707,7 +738,8 @@ class PlayerViewModel @Inject constructor(
                 // resolveCoverUri 会据此回退默认封面；有图则就地更新。
                 val art = freshArt ?: ""
                 _state.update { st ->
-                    val id = st.songList.find { it.filePath == fp }?.id ?: songId
+                    val matched = st.songList.find { it.filePath == fp }
+                    val id = matched?.id ?: songId
                     val newList = st.songList.map { s -> if (s.id == id) s.copy(albumArtUri = art) else s }
                     val cur = if (st.currentSongId == id) st.copy(currentSongAlbumArt = art) else st
                     cur.copy(songList = newList)
@@ -809,6 +841,47 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    /**
+     * [V9.95] 扫描卡住时的逃生按钮：打开宽松扫描模式并立即重扫。
+     * 开关持久化，下次启动也生效；不加取消机制，旧扫描会自然结束。
+     */
+    fun enableLenientAndRescan() {
+        val ctx = getApplication<Application>().applicationContext
+        SongRepository.setLenientMode(ctx, true)
+        android.util.Log.i("PlayerViewModel", "enableLenientAndRescan: lenient mode ON")
+        refreshSongs()
+    }
+
+    /** [V9.95] 全盘深度扫描：绕开 MediaStore 直接遍历文件系统（需 All Files Access）
+     *  [V9.97] 完成后回调歌曲数给设置页显示 Toast（-1 表示失败），让点击有明确反馈。 */
+    fun fullDiskScan(onDone: (Int) -> Unit = {}) {
+        viewModelScope.launch {
+            var result = -1
+            try {
+                _state.update { it.copy(scanStatus = "scanning", scanProgress = 0f) }
+                val songs = SongRepository.fullDiskScan(getApplication())
+                if (songs.isNotEmpty()) {
+                    connection.setSongs(songs, updateGlobal = false)
+                    _state.update { it.copy(
+                        songCount = songs.size, songList = songs,
+                        scanStatus = "done:${songs.size} (disk)", scanProgress = 1f
+                    ) }
+                } else {
+                    val cached = if (SongRepository.hasData()) SongRepository.getSongs() else emptyList()
+                    _state.update { it.copy(
+                        songCount = cached.size, songList = cached,
+                        scanStatus = "done:${cached.size} (disk, no new)", scanProgress = 1f
+                    ) }
+                }
+                result = songs.size
+            } catch (e: Exception) {
+                android.util.Log.e("PlayerViewModel", "fullDiskScan failed", e)
+                _state.update { it.copy(scanStatus = "error:${e.message}", scanProgress = 0f) }
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onDone(result) }
+        }
+    }
+
     /** 杀进程恢复：找到上次播放的歌曲并下发到 Service 播放 */
     private fun syncRestoreOrAutoPlay(songs: List<Song>, tag: String) {
         val persisted = playerStateStore.loadStateBlocking()
@@ -821,6 +894,13 @@ class PlayerViewModel @Inject constructor(
         val autoPlayEnabled = getApplication<android.app.Application>()
             .getSharedPreferences("sdw_music_prefs", android.content.Context.MODE_PRIVATE)
             .getBoolean("auto_play_on_launch", false)
+        // [V10.0] 位置记忆与自动播放解绑：无论是否自动播放，都记下"上次那首歌 + 位置"。
+        // 非自动播放时不在这里 seek（此时 Service 还没 prepare，seek 无效），等用户点播这首歌时
+        // 在 currentSong.collect 里恢复；自动播放时走下方即时 seek + 这里也保留兜底。
+        if (persisted.playbackPositionMs > 1000) {
+            pendingResumeSongId = persisted.lastSongId
+            pendingResumePosMs = persisted.playbackPositionMs
+        }
         if (autoPlayEnabled) {
             connection.playSong(idx)
             MusicService.instance?.refreshServicePlaylist()
@@ -882,10 +962,10 @@ class PlayerViewModel @Inject constructor(
             )
         }
 
-        // Restore position ONLY when auto-play actually resumes playback.
-        // Otherwise keep position=0 so the mini player does not show a stale
-        // frozen countdown/progress from the previous session.
+        // [V10.0] 自动播放：立即恢复位置（沿用原逻辑）。这里消费掉 pending，避免与点播恢复重复 seek。
+        // 非自动播放：pending 保留，等用户主动点播这首歌时在 currentSong.collect 里恢复（见下）。
         if (autoPlayEnabled && persisted.playbackPositionMs > 1000) {
+            pendingResumeSongId = -1L  // 已由此处负责恢复，消费掉
             viewModelScope.launch {
                 kotlinx.coroutines.delay(500) // wait for playback to start
                 connection.seekTo(persisted.playbackPositionMs)

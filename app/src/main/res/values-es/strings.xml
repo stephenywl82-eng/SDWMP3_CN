@@ -134,6 +134,8 @@
     <string name="settings_crossfade_hint">Solo se aplica al cambio automático de pista</string>
     <string name="settings_master_sync">Sincronización maestra</string>
     <string name="settings_master_sync_sub">Ajusta cada mezcla para que caiga en una única línea de tiempo continua. Experimental: la duración de la mezcla puede variar hasta un beat.</string>
+    <string name="settings_master_unified">Reloj de compás unificado</string>
+    <string name="settings_master_unified_sub">Una sola cuadrícula de compás estable para todas las pistas. Activo: las canciones fuera de tempo ya no rompen la línea de tiempo. Inactivo: comportamiento anterior (prueba A/B).</string>
     <string name="settings_vu_on">Activado · vúmetro en vivo en el reproductor</string>
     <string name="settings_debug_log">Panel de registro de depuración</string>
     <string name="settings_debug_on">Activado · puede causar retraso</string>
@@ -1130,4 +1132,35 @@
     <string name="keep_screen_on_playback_on">La pantalla del reproductor y de las letras a pantalla completa permanece encendida</string>
     <string name="keep_screen_on_playback_off">Se atenúa según el sistema cuando está inactivo</string>
     <string name="cover_flow_no_results">No hay álbumes coincidentes</string>
+
+    <!-- [V9.62] Tape Deck theme -->
+    <string name="tape_title">Tape Deck</string>
+    <string name="tape_on">Tape mode · Filter on</string>
+    <string name="tape_off">Direct · Filter off</string>
+    <string name="tape_presets">Tape Formulation</string>
+    <string name="tape_presets_sub">TAPE FORMULATION // warm low-pass &amp; mechanical texture</string>
+    <string name="tape_filter_sat">Low-pass &amp; Tape Saturation</string>
+    <string name="tape_lpf">Low-pass Cutoff</string>
+    <string name="tape_noise">Tape Hiss</string>
+    <string name="tape_wow">Wow &amp; Flutter</string>
+    <string name="tape_sat">Magnetic Saturation</string>
+    <string name="tape_save_custom">Save Custom</string>
+    <string name="tape_not_playing">Not playing</string>
+    <string name="tape_theme">Body Theme</string>
+    <string name="tape_filter_on">Turn On Filter</string>
+    <string name="tape_filter_off">Turn Off Filter</string>
+    <string name="tape_type_ferric">Ferric (Type I)</string>
+    <string name="tape_type_chrome">Chrome (Type II)</string>
+    <string name="tape_type_metal">Metal (Type IV)</string>
+    <string name="tape_insert_cover">Insert Cover</string>
+    <string name="songlist_lenient_hint">¿Escaneo atascado? Toca para activar modo compatible y reescanear</string>
+    <string name="settings_lenient_scan">Modo de escaneo flexible</string>
+    <string name="settings_lenient_scan_desc">Para ROMs Xiaomi/OEM que no muestran canciones o se atascan. Lee la duración por content URI y conserva canciones sin duración.</string>
+    <string name="settings_full_disk_scan_hint">Si MediaStore está vacío o dañado, escanea directamente el sistema de archivos (requiere Acceso a todos los archivos).</string>
+    <string name="settings_full_disk_scan">Escaneo profundo</string>
+    <string name="settings_full_disk_scan_need_permission">Primero concede "Acceso a todos los archivos" en ajustes del sistema, luego toca Escaneo profundo.</string>
+    <string name="settings_full_disk_scanning">Escaneando el sistema de archivos, espera...</string>
+    <string name="settings_full_disk_scanning_short">Escaneando...</string>
+    <string name="settings_full_disk_scan_done">Escaneo profundo completado: %1$d canciones</string>
+    <string name="settings_full_disk_scan_failed">Falló el escaneo profundo</string>
 </resources>

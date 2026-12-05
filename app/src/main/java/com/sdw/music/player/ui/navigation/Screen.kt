@@ -1,7 +1,7 @@
 package com.sdw.music.player.ui.navigation
 
 import android.net.Uri
-import com.sdw.music.player.FolderPathRegistry
+import com.sdw.music.player.core.library.FolderPathRegistry
 
 sealed class Screen(val route: String) {
     data object SongList : Screen("songList")
@@ -35,6 +35,7 @@ sealed class Screen(val route: String) {
     data object AudioDiagnostic : Screen("audioDiagnostic")
     data object AudioQuality : Screen("audioQuality")
     data object CoverEmbed : Screen("coverEmbed")
+    data object TapeDeck : Screen("tapeDeck")   // [V9.61] 磁带滤镜独立页面
     data object SongPicker : Screen("songPicker/{playlistId}") {
         fun createRoute(playlistId: Long) = "songPicker/$playlistId"
     }

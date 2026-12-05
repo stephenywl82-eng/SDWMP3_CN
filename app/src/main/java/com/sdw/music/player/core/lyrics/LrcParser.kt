@@ -1,4 +1,4 @@
-﻿package com.sdw.music.player
+﻿package com.sdw.music.player.core.lyrics
 
 /**
  * LRC Lyrics解析器 - Steven 优化版

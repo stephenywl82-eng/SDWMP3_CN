@@ -21,7 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sdw.music.player.ui.theme.SDWShapes
-import com.sdw.music.player.WallpaperManager
+import com.sdw.music.player.ui.theme.WallpaperManager
 import com.sdw.music.player.ui.theme.LocalWallpaperEffectiveLight
 import com.sdw.music.player.ui.theme.ThemeFlip
 

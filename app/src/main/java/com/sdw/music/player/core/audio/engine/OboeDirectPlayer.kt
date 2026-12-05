@@ -196,6 +196,15 @@ class OboeDirectPlayer(private val context: Context) {
     private external fun nativeSetMultiBandLimiterEnabled(enabled: Boolean)
     private external fun nativeSetAutoEqMix(mix: Float)
     private external fun nativeResetTransient()
+
+    // 【V9.61】磁带滤镜 JNI（复古磁带机音色：低通/底噪/wowflutter/磁饱和）
+    private external fun nativeSetTapeEnabled(enabled: Boolean)
+    private external fun nativeSetTapeParams(lpfHz: Float, noise: Float, wow: Float, saturation: Float, sampleRate: Int)
+    private external fun nativeResetTape(sampleRate: Int)
+    private external fun nativeIsTapeEnabled(): Boolean
+    private external fun nativeSetTapeTestSignal(on: Boolean)   // [V9.63] 磁带试听信号
+    private external fun nativeGetTapeTestLevel(): Float
+    private external fun nativeGetTapeRms(): Float   // [V9.72]
     // 【V8.3】动态压缩 JNI（Master Bus Compressor）
     private external fun nativeSetCompressorEnabled(enabled: Boolean)
     private external fun nativeSetCompressorParams(thresholdDb: Float, ratio: Float, attackMs: Float, releaseMs: Float, makeupDb: Float)
@@ -1041,6 +1050,53 @@ class OboeDirectPlayer(private val context: Context) {
             nativeResetTransient()
         } catch (_: Throwable) {}
     }
+
+    // ========================================================================
+    // 【V9.61】磁带滤镜 (Tape Deck DSP) 封装
+    // 所有调用异常吞掉，so 缺失或旧版 so 不会导致崩溃；默认关闭时零影响。
+    // ========================================================================
+    /** 磁带滤镜总开关；关闭即旁路，原音频链不变。 */
+    fun setTapeEnabled(enabled: Boolean) {
+        try {
+            nativeSetTapeEnabled(enabled)
+        } catch (_: Throwable) {}
+    }
+
+    fun isTapeEnabled(): Boolean = try {
+        nativeIsTapeEnabled()
+    } catch (_: Throwable) {
+        false
+    }
+
+    /**
+     * 下发磁带滤镜参数。
+     * @param lpfHz 低通截止(Hz)，越低越闷（金属带约 3100，铁氧体约 12000，直通 16000）
+     * @param noise 底噪电平 0~1
+     * @param wow 机械抖晃深度 0~1
+     * @param saturation 磁饱和染色 0~1
+     * @param sampleRate 当前输出采样率(Hz)
+     */
+    fun setTapeParams(lpfHz: Float, noise: Float, wow: Float, saturation: Float, sampleRate: Int) {
+        try {
+            nativeSetTapeParams(lpfHz, noise, wow, saturation, sampleRate)
+        } catch (_: Throwable) {}
+    }
+
+    /** 重置磁带节点内部状态（切歌或采样率变化时调用，避免残留延迟线杂音）。 */
+    fun resetTape(sampleRate: Int) {
+        try {
+            nativeResetTape(sampleRate)
+        } catch (_: Throwable) {}
+    }
+
+    // [V9.63] 磁带内置试听信号（无音乐也能试听磁带效果 + 驱动 VU）
+    fun setTapeTestSignal(on: Boolean) {
+        try { nativeSetTapeTestSignal(on) } catch (_: Throwable) {}
+    }
+    fun getTapeTestLevel(): Float = try { nativeGetTapeTestLevel() } catch (_: Throwable) { 0f }
+    // [V9.72] 磁带段实时电平（VU 表专用）
+    fun getTapeRms(): Float = try { nativeGetTapeRms() } catch (_: Throwable) { 0f }
+
 
     // 【V8.3】动态压缩（Master Bus Compressor，独立全局模块）
     fun setCompressorEnabled(enabled: Boolean) {

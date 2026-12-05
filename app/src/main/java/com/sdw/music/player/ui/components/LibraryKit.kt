@@ -61,7 +61,7 @@ import com.sdw.music.player.ui.theme.SDWShapes
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.sdw.music.player.R
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 import com.sdw.music.player.ui.components.glassSurface
 import com.sdw.music.player.ui.components.springPress
 import com.sdw.music.player.ui.theme.SDWHeader

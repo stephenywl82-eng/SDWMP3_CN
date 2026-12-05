@@ -13,7 +13,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SDWMP2"
+rootProject.name = "SDWMP4"
 include(":app")
 include(":analyzer")
 // include(":benchmark")  // 【V3.3.21】临时禁用以加速编译

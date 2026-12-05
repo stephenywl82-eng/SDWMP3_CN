@@ -21,7 +21,7 @@ import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.sdw.music.player.Song
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 import com.sdw.music.player.ui.components.AddToPlaylistSheet
 import com.sdw.music.player.ui.components.CountKind
 import com.sdw.music.player.ui.components.CountText

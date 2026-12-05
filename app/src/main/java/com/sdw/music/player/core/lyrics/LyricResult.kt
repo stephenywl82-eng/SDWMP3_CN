@@ -1,4 +1,4 @@
-﻿package com.sdw.music.player.lyric
+﻿package com.sdw.music.player.core.lyrics
 
 /**
  * 统一的Lyrics结果格式

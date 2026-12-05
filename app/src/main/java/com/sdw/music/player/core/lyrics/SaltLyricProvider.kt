@@ -1,8 +1,8 @@
-﻿package com.sdw.music.player.lyric
+﻿package com.sdw.music.player.core.lyrics
 
 import android.util.Log
 import java.io.File
-import com.sdw.music.player.LrcParser
+import com.sdw.music.player.core.lyrics.LrcParser
 
 /**
  * 【v7.XX】Local LRC 文件Lyrics提供者

@@ -132,8 +132,35 @@
 <string name="settings_crossfade_smart_align">智能对齐</string>
 <string name="settings_crossfade_smart_align_sub">检测静音段，交叉过渡更自然</string>
 <string name="settings_crossfade_hint">自动切歌与手动 DJ 键都生效</string>
+<string name="action_radio">智能电台</string>
+<string name="radio_toast_on">智能电台已开启 — 正在规划你的 Set…</string>
+<string name="radio_toast_off">智能电台已关闭</string>
+<string name="settings_radio_seed">种子来源</string>
+<string name="settings_radio_seed_all">全库</string>
+<string name="settings_radio_save">保存当前 Set</string>
+<string name="settings_radio_load">加载已存 Set</string>
+<string name="settings_radio_saved">已保存</string>
+<string name="settings_radio_save_fail">无可保存内容或 Set 不可用</string>
+<string name="settings_radio_loaded">已加载并开播</string>
+<string name="radio_phase_warmup">暖场</string>
+<string name="radio_phase_build">爬升</string>
+<string name="radio_phase_peak">高峰</string>
+<string name="radio_phase_cooldown">收尾</string>
+<string name="settings_radio">智能电台</string>
+<string name="settings_radio_sub">以当前歌为种子，一次规划好整场无缝 Set：和声连贯、速度平滑，能量从暖场爬升到高峰再收尾。</string>
+<string name="settings_radio_length">每轮规划长度</string>
+<string name="settings_radio_short">短 · 约 30 分钟</string>
+<string name="settings_radio_medium">标准 · 约 60 分钟</string>
+<string name="settings_radio_long">长 · 约 120 分钟</string>
+<string name="settings_radio_arc">能量弧线风格</string>
+<string name="radio_arc_classic">经典 · 暖场到高峰</string>
+<string name="radio_arc_smooth">平稳 · 轻松背景</string>
+<string name="radio_arc_build">渐进 · 一路走高</string>
+<string name="radio_arc_roller">过山车 · 大起大落</string>
 <string name="settings_master_sync">主同步（Master Sync）</string>
 <string name="settings_master_sync_sub">微调每次过渡，让落点都对齐同一条时间线。实验功能：过渡长度可能变动最多一拍。</string>
+<string name="settings_master_unified">统一节拍时钟</string>
+<string name="settings_master_unified_sub">整晚所有歌曲共用一条等长拍的时间线。开：节奏偏离的歌不再让时间线断层（推荐）。关：旧行为，供对比测试。</string>
 <string name="settings_vu_on">开 · 播放器实时VU表</string>
 <string name="settings_debug_log">调试日志面板</string>
 <string name="settings_debug_on">开 · 可能造成卡顿</string>
@@ -1181,4 +1208,39 @@
     <!-- 封面流：搜索无匹配 -->
     <string name="cover_flow_no_results">没有匹配的专辑</string>
 
+
+    <!-- [V9.62] Tape Deck theme -->
+    <string name="tape_title">磁带滤镜</string>
+    <string name="tape_on">磁带模式 · 滤镜已开启</string>
+    <string name="tape_off">直通模式 · 滤镜已关闭</string>
+    <string name="tape_presets">磁带类型预设</string>
+    <string name="tape_presets_sub">TAPE FORMULATION // 浓重低通与明显机械感</string>
+    <string name="tape_filter_sat">低通滤波与磁带染色</string>
+    <string name="tape_lpf">低通截止 LPF</string>
+    <string name="tape_noise">底噪电平 HDFS</string>
+    <string name="tape_wow">机械抖晃 WOW</string>
+    <string name="tape_sat">磁饱和 SAT</string>
+    <string name="tape_save_custom">存为自定义</string>
+    <string name="tape_not_playing">未播放</string>
+    <string name="tape_theme">机身主题</string>
+    <string name="tape_filter_on">开启滤镜</string>
+    <string name="tape_filter_off">关闭滤镜</string>
+    <string name="tape_type_ferric">铁氧体标准带</string>
+    <string name="tape_type_chrome">高偏磁磁带</string>
+    <string name="tape_type_metal">专业金属带</string>
+    <string name="tape_insert_cover">插入封面</string>
+    <string name="songlist_lenient_hint">扫描卡住了？点此开启兼容模式并重扫</string>
+    <string name="settings_lenient_scan">宽松扫描模式</string>
+    <string name="settings_lenient_scan_desc">适用于小米/OEM 系统扫不出歌或卡在扫描：改用 contentUri 读时长，读不出的歌也保留。</string>
+    <string name="settings_full_disk_scan_hint">媒体库为空或损坏时，直接遍历文件系统找歌（需「所有文件访问权限」）。</string>
+    <string name="settings_full_disk_scan">全盘深度扫描</string>
+    <string name="settings_full_disk_scan_need_permission">请先在系统设置里授予「所有文件访问权限」，再点一次全盘深度扫描。</string>
+    <string name="settings_full_disk_scanning">正在全盘深度扫描，请稍候...</string>
+    <string name="settings_full_disk_scanning_short">扫描中...</string>
+    <string name="settings_full_disk_scan_done">全盘扫描完成，找到 %1$d 首歌曲</string>
+    <string name="settings_full_disk_scan_failed">全盘扫描失败</string>
+    <string name="settings_scan_log">扫描诊断日志</string>
+    <string name="settings_scan_log_desc">查看或复制扫描日志，排查扫不出歌的问题（无需 adb）</string>
+    <string name="settings_scan_log_empty">暂无扫描日志，请先执行一次扫描</string>
+    <string name="settings_scan_log_copied">扫描日志已复制到剪贴板</string>
 </resources>

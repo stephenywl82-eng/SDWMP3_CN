@@ -62,23 +62,29 @@
 # (which is invisible at install time -- verify at binary level before shipping).
 #
 # V8.342 gotcha: do NOT infer the package from the directory name.
-#   core/audio/OboeDirectPlayer.kt has package `com.sdw.music.player`
-#   (Kotlin allows dir != package). Verified mapping:
-#     OboeDirectPlayer -> com.sdw.music.player.OboeDirectPlayer
-#     BpmScanner       -> com.sdw.music.player.core.audio.BpmScanner
-#     UsbDacManager    -> com.sdw.music.player.core.audio.UsbDacManager
 # Always read the `package` line at the top of the source file.
+# [2026-11-30 update] packages moved during refactor; verified against actual
+# `package` lines AND the exported symbols in liboboe_bridge.so (llvm-nm):
+#   Java_com_sdw_music_player_core_audio_engine_OboeDirectPlayer_*
+#   Java_com_sdw_music_player_core_audio_engine_UsbDacManager_*
+#   Java_com_sdw_music_player_core_audio_analysis_BpmScanner_*
+#   Java_com_sdw_music_player_core_audio_engine_NeriUsbNativeBridge_*
+# The generic rule below preserves ALL classes with native methods; the
+# explicit keeps are a second safety net with the CURRENT packages.
 -keepclasseswithmembernames class * {
     native <methods>;
 }
--keep class com.sdw.music.player.OboeDirectPlayer {
+-keep class com.sdw.music.player.core.audio.engine.OboeDirectPlayer {
     native <methods>;
     public <methods>;
 }
--keep class com.sdw.music.player.core.audio.BpmScanner {
+-keep class com.sdw.music.player.core.audio.analysis.BpmScanner {
     native <methods>;
 }
--keep class com.sdw.music.player.core.audio.UsbDacManager {
+-keep class com.sdw.music.player.core.audio.engine.UsbDacManager {
+    native <methods>;
+}
+-keep class com.sdw.music.player.core.audio.engine.NeriUsbNativeBridge {
     native <methods>;
 }
 # NOTE (V8.342): a "keeppackagenames" directive was tried here to also lock package

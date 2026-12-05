@@ -1,4 +1,5 @@
 package com.sdw.music.player.ui.navigation
+import com.sdw.music.player.core.library.FolderPathRegistry
 import com.sdw.music.player.core.audio.playback.MusicService
 
 import androidx.activity.compose.BackHandler
@@ -54,10 +55,10 @@ import com.sdw.music.player.ui.animation.SharedCoverState
 import com.sdw.music.player.ui.animation.PageReveal
 import com.sdw.music.player.ui.animation.Motion
 import com.sdw.music.player.ui.screens.*
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 import com.sdw.music.player.Song
 import com.sdw.music.player.splitArtists
-import com.sdw.music.player.PlaylistManager
+import com.sdw.music.player.core.library.PlaylistManager
 import com.sdw.music.player.R
 import com.sdw.music.player.ui.screens.LyricFullscreenScreen
 import com.sdw.music.player.ui.screens.PlaylistDetailScreen
@@ -175,6 +176,28 @@ fun SDWNavHost(
         // 全局壁纸背景层：垫在 NavHost 底下（播放器路由豁免，播放器用封面背景）
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
+
+        // [V9.78] 后台返回恢复磁带页：进程/Activity 重建后 NavController 回到 startDestination，
+        // 导致从磁带页切后台再回来变成主界面。用 prefs 记住"上次是否停留在磁带页"，
+        // 重建后首次拿到路由时若标记为 true 且停在起始页，则自动恢复磁带页；
+        // 用户按返回键主动离开磁带页时标记随之清除，不会误恢复。
+        val tapeNavPrefs = remember { context.getSharedPreferences("tape_nav_state", android.content.Context.MODE_PRIVATE) }
+        val tapeNavChecked = remember { mutableStateOf(false) }
+        LaunchedEffect(currentRoute) {
+            if (currentRoute == null) return@LaunchedEffect
+            var effectiveRoute = currentRoute
+            if (!tapeNavChecked.value) {
+                tapeNavChecked.value = true
+                val wasTape = tapeNavPrefs.getBoolean("tape_active", false)
+                val openingPlayer = openPlayer?.value == true || externalAudioUri?.value != null
+                if (wasTape && !openingPlayer && currentRoute == Screen.SongList.route) {
+                    navController.navigate(Screen.TapeDeck.route)
+                    effectiveRoute = Screen.TapeDeck.route
+                }
+            }
+            tapeNavPrefs.edit().putBoolean("tape_active", effectiveRoute == Screen.TapeDeck.route).apply()
+        }
+
         if (currentRoute != Screen.Player.route && currentRoute != Screen.LyricFullscreen.route) {
             com.sdw.music.player.ui.components.WallpaperBackground()
         }
@@ -316,6 +339,7 @@ fun SDWNavHost(
                     onNavigateToArtist = { navController.navigate(Screen.ArtistList.route) },
                     onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                     onRefresh = { vm.refreshSongs() },
+                    onEnableLenient = { vm.enableLenientAndRescan() },
                     scanStatus = state.scanStatus,
                     scanProgress = state.scanProgress,
                     isTablet = isTablet,
@@ -467,6 +491,9 @@ fun SDWNavHost(
                     onNavigateToAudioDiagnostic = {
                         navController.navigate(Screen.AudioDiagnostic.route)
                     },
+                    onNavigateToTapeDeck = {
+                        navController.navigate(Screen.TapeDeck.route)
+                    },
                     onNavigateToMseb = {
                         navController.navigate(Screen.Mseb.route)
                     },
@@ -544,7 +571,7 @@ fun SDWNavHost(
             composable(Screen.FolderDetail.route) { backStackEntry ->PageReveal {
                 val rawToken = backStackEntry.arguments?.getString("token") ?: ""
                 val folderPath = rawToken.toIntOrNull()
-                    ?.let { com.sdw.music.player.FolderPathRegistry.get(it) }
+                    ?.let { com.sdw.music.player.core.library.FolderPathRegistry.get(it) }
                     ?: ""
                 FolderDetailScreen(
                     folderPath = folderPath,
@@ -574,7 +601,8 @@ fun SDWNavHost(
                     onNavigateToAudioDiagnostic = { navController.navigate(Screen.AudioDiagnostic.route) },
                     onNavigateToAudioQuality = { navController.navigate(Screen.AudioQuality.route) },
                     onNavigateToCoverEmbed = { navController.navigate(Screen.CoverEmbed.route) },
-                    onBpmScanned = { vm.refreshSongs() }
+                    onBpmScanned = { vm.refreshSongs() },
+                    onFullDiskScan = { done -> vm.fullDiskScan(done) }
                 )
             }}
             composable(Screen.CoverEmbed.route) {PageReveal {
@@ -649,6 +677,9 @@ fun SDWNavHost(
             }}
             composable(Screen.ParametricEq.route) {PageReveal {
                 ParametricEqScreen(onBack = { navController.popBackStack() })
+            }}
+            composable(Screen.TapeDeck.route) {PageReveal {
+                TapeDeckScreen(onBack = { navController.popBackStack() }, lyrics = state.currentLyrics)
             }}
             composable(Screen.AudioDiagnostic.route) {PageReveal {
                 AudioDiagnosticScreen(onNavigateBack = { navController.popBackStack() })

@@ -31,7 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.sdw.music.player.MemoryManager
+import com.sdw.music.player.core.util.MemoryManager
 import com.sdw.music.player.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -99,6 +99,11 @@ fun AmbientFlowBackground(
     )
 
     val resumed by rememberIsResumed()
+    // [2026-11-30 · M3E 陀螺仪视差] 复用现成的 DeviceTilt（带平滑、仅页面可见时注册传感器），
+    // 把此前算好却没用上的 gravityX/gravityY 接进来：手机倾斜时三层色斑按不同深度平移，
+    // 做出 HyperOS 标志的「氛围随倾斜呼吸」。State 在 Canvas 的 draw 阶段读取 →
+    // 传感器 50fps 更新只 invalidate 这一层 Canvas，不重组整棵背景树。
+    val tilt = rememberDeviceTilt()
     val specs = remember(blobCount) { AMBIENT_BLOB_SPECS.take(blobCount) }
     val blobs = remember(blobCount) {
         specs.map { AmbientBlobRenderer(BLOB_STOPS, BLOB_ALPHAS) }
@@ -130,13 +135,19 @@ fun AmbientFlowBackground(
         fun phaseOf(state: State<Float>): Float = if (resumed) state.value else 0.5f
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
+            // 陀螺仪视差量：重力分量 -1..1 → 位移；后台冻结时归零（与漂移一致）
+            // 幅度克制：最大约屏宽 5%，三层深度不同（i 越大越"近"、动得越多）。
+            val tiltGain = if (resumed) 1f else 0f
+            val tiltX = tilt.value.gravityX * 0.05f * w * tiltGain
+            val tiltY = tilt.value.gravityY * 0.04f * h * tiltGain
             // ① 整屏竖向渐变底色（上→中→下三色），先铺满，再叠漂移色斑
             wash.draw(native, w, h, listOf(c0, c1, c2), WASH_ALPHA)
             specs.forEachIndexed { i, spec ->
                 val p = phaseOf(phases[i])
                 val centered = p * 2f - 1f // -1..1
-                val cx = (spec.baseX + centered * spec.driftX) * w
-                val cy = (spec.baseY + centered * spec.driftY) * h
+                val depth = 0.35f + i * 0.32f // 0.35 / 0.67 / 0.99：近层动得多，做出纵深
+                val cx = (spec.baseX + centered * spec.driftX) * w + tiltX * depth
+                val cy = (spec.baseY + centered * spec.driftY) * h + tiltY * depth
                 // 半径轻微呼吸（±8%），静止时也有微弱生气，但不额外耗帧
                 val radius = spec.radiusFactor * unit * (0.92f + 0.08f * p)
                 blobs[i].draw(native, colors[i % colors.size], spec.alpha, cx, cy, radius)

@@ -1,5 +1,7 @@
 package com.sdw.music.player.ui.screens
 
+import com.sdw.music.player.core.library.PlaylistManager
+import com.sdw.music.player.core.library.Playlist
 import androidx.compose.foundation.ExperimentalFoundationApi
 import com.sdw.music.player.ui.components.SDWTopBar
 import androidx.compose.foundation.background
@@ -45,7 +47,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.draw.alpha
 import com.sdw.music.player.Song
 import com.sdw.music.player.R
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 import com.sdw.music.player.ui.components.AddToPlaylistSheet
 import com.sdw.music.player.util.PinyinUtils
 import com.sdw.music.player.ui.theme.*
@@ -536,11 +538,11 @@ fun SongPickerScreen(
 
                     onClick = {
 
-                        val playlist = com.sdw.music.player.PlaylistManager.getPlaylist(playlistId)
+                        val playlist = com.sdw.music.player.core.library.PlaylistManager.getPlaylist(playlistId)
 
                         if (playlist != null) {
 
-                            com.sdw.music.player.PlaylistManager.addSongsToPlaylist(playlistId, selectedIds.toList())
+                            com.sdw.music.player.core.library.PlaylistManager.addSongsToPlaylist(playlistId, selectedIds.toList())
 
                         }
 

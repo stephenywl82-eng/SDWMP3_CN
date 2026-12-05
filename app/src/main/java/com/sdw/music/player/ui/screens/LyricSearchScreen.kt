@@ -26,10 +26,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sdw.music.player.ui.theme.SDWShapes
-import com.sdw.music.player.LrcParser
+import com.sdw.music.player.core.lyrics.LrcParser
 import com.sdw.music.player.R
-import com.sdw.music.player.lyric.LyricRepository
-import com.sdw.music.player.lyric.LyricResult
+import com.sdw.music.player.core.lyrics.LyricRepository
+import com.sdw.music.player.core.lyrics.LyricResult
 import com.sdw.music.player.ui.theme.*
 import com.sdw.music.player.ui.components.glassSurface
 import com.sdw.music.player.ui.components.springPress

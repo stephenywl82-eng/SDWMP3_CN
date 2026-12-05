@@ -11,7 +11,7 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import com.sdw.music.player.MainActivity
 import com.sdw.music.player.R
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 import android.os.Handler
 import android.os.Looper
 import kotlin.concurrent.thread

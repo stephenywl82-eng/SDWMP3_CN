@@ -602,4 +602,35 @@
 <string name="pv_mode_wave">वेवफ़ॉर्म</string>
 <string name="pv_mode_both">दोनों</string>
 <string name="pv_mode_none">कोई नहीं</string>
+
+    <!-- [V9.62] Tape Deck theme -->
+    <string name="tape_title">Tape Deck</string>
+    <string name="tape_on">Tape mode · Filter on</string>
+    <string name="tape_off">Direct · Filter off</string>
+    <string name="tape_presets">Tape Formulation</string>
+    <string name="tape_presets_sub">TAPE FORMULATION // warm low-pass &amp; mechanical texture</string>
+    <string name="tape_filter_sat">Low-pass &amp; Tape Saturation</string>
+    <string name="tape_lpf">Low-pass Cutoff</string>
+    <string name="tape_noise">Tape Hiss</string>
+    <string name="tape_wow">Wow &amp; Flutter</string>
+    <string name="tape_sat">Magnetic Saturation</string>
+    <string name="tape_save_custom">Save Custom</string>
+    <string name="tape_not_playing">Not playing</string>
+    <string name="tape_theme">Body Theme</string>
+    <string name="tape_filter_on">Turn On Filter</string>
+    <string name="tape_filter_off">Turn Off Filter</string>
+    <string name="tape_type_ferric">Ferric (Type I)</string>
+    <string name="tape_type_chrome">Chrome (Type II)</string>
+    <string name="tape_type_metal">Metal (Type IV)</string>
+    <string name="tape_insert_cover">Insert Cover</string>
+    <string name="songlist_lenient_hint">स्कैन अटक गया? संगत मोड चालू कर दोबारा स्कैन करने के लिए टैप करें</string>
+    <string name="settings_lenient_scan">लचीला स्कैन मोड</string>
+    <string name="settings_lenient_scan_desc">Xiaomi/OEM ROM के लिए जहाँ गाने नहीं दिखते या स्कैन अटकता है। content URI से अवधि पढ़ता है और बिना अवधि वाले गाने रखता है।</string>
+    <string name="settings_full_disk_scan_hint">अगर MediaStore खाली या खराब है, तो सीधे फ़ाइल सिस्टम स्कैन करें ("सभी फ़ाइलों की पहुँच" चाहिए)।</string>
+    <string name="settings_full_disk_scan">गहरा स्कैन</string>
+    <string name="settings_full_disk_scan_need_permission">पहले सिस्टम सेटिंग में "सभी फ़ाइलों की पहुँच" दें, फिर गहरा स्कैन दबाएँ।</string>
+    <string name="settings_full_disk_scanning">फ़ाइल सिस्टम का गहरा स्कैन चल रहा है, कृपया प्रतीक्षा करें...</string>
+    <string name="settings_full_disk_scanning_short">स्कैन हो रहा है...</string>
+    <string name="settings_full_disk_scan_done">गहरा स्कैन पूरा: %1$d गाने मिले</string>
+    <string name="settings_full_disk_scan_failed">गहरा स्कैन विफल</string>
 </resources>

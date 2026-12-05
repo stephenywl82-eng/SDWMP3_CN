@@ -611,4 +611,35 @@
 <string name="pv_mode_wave">整曲波形</string>
 <string name="pv_mode_both">兩者都顯示</string>
 <string name="pv_mode_none">都不顯示</string>
+
+    <!-- [V9.62] Tape Deck theme -->
+    <string name="tape_title">磁帶濾鏡</string>
+    <string name="tape_on">磁帶模式 · 濾鏡已開啟</string>
+    <string name="tape_off">直通模式 · 濾鏡已關閉</string>
+    <string name="tape_presets">磁帶類型預設</string>
+    <string name="tape_presets_sub">TAPE FORMULATION // 濃重低通與明顯機械感</string>
+    <string name="tape_filter_sat">低通濾波與磁帶染色</string>
+    <string name="tape_lpf">低通截止 LPF</string>
+    <string name="tape_noise">底噪電平 HDFS</string>
+    <string name="tape_wow">機械抖晃 WOW</string>
+    <string name="tape_sat">磁飽和 SAT</string>
+    <string name="tape_save_custom">存為自訂</string>
+    <string name="tape_not_playing">未播放</string>
+    <string name="tape_theme">機身主題</string>
+    <string name="tape_filter_on">開啟濾鏡</string>
+    <string name="tape_filter_off">關閉濾鏡</string>
+    <string name="tape_type_ferric">鐵氧體標準帶</string>
+    <string name="tape_type_chrome">高偏磁磁帶</string>
+    <string name="tape_type_metal">專業金屬帶</string>
+    <string name="tape_insert_cover">插入封面</string>
+    <string name="songlist_lenient_hint">掃描卡住？點此開啟相容模式並重新掃描</string>
+    <string name="settings_lenient_scan">寬鬆掃描模式</string>
+    <string name="settings_lenient_scan_desc">適用於小米/OEM 系統掃不出歌或卡在掃描：改用 contentUri 讀時長，讀不出的歌也保留。</string>
+    <string name="settings_full_disk_scan_hint">媒體庫為空或損壞時，直接遍歷檔案系統找歌（需「所有檔案存取權限」）。</string>
+    <string name="settings_full_disk_scan">全盤深度掃描</string>
+    <string name="settings_full_disk_scan_need_permission">請先在系統設定裡授予「所有檔案存取權限」，再點一次全盤深度掃描。</string>
+    <string name="settings_full_disk_scanning">正在全盤深度掃描，請稍候...</string>
+    <string name="settings_full_disk_scanning_short">掃描中...</string>
+    <string name="settings_full_disk_scan_done">全盤掃描完成，找到 %1$d 首歌曲</string>
+    <string name="settings_full_disk_scan_failed">全盤掃描失敗</string>
 </resources>

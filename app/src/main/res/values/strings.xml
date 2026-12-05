@@ -132,8 +132,35 @@
     <string name="settings_crossfade_smart_align">Smart align</string>
     <string name="settings_crossfade_smart_align_sub">Detect quiet segments for smoother transitions</string>
 <string name="settings_crossfade_hint">Applies to automatic and manual DJ trigger</string>
+<string name="action_radio">Smart radio</string>
+<string name="radio_toast_on">Smart Radio on — planning your set…</string>
+<string name="radio_toast_off">Smart Radio off</string>
+<string name="settings_radio_seed">Seed source</string>
+<string name="settings_radio_seed_all">Whole library</string>
+<string name="settings_radio_save">Save this set</string>
+<string name="settings_radio_load">Load a saved set</string>
+<string name="settings_radio_saved">Set saved</string>
+<string name="settings_radio_save_fail">Nothing to save / set unavailable</string>
+<string name="settings_radio_loaded">Set loaded and playing</string>
+<string name="radio_phase_warmup">Warm-up</string>
+<string name="radio_phase_build">Building</string>
+<string name="radio_phase_peak">Peak</string>
+<string name="radio_phase_cooldown">Cool-down</string>
+<string name="settings_radio">Smart Radio</string>
+<string name="settings_radio_sub">Turn the current song into a seamless set, planned ahead with harmonic flow, smooth tempo and an energy arc from warm-up to peak to cool-down.</string>
+<string name="settings_radio_length">Set length per plan</string>
+<string name="settings_radio_short">Short · about 30 min</string>
+<string name="settings_radio_medium">Standard · about 60 min</string>
+<string name="settings_radio_long">Long · about 120 min</string>
+<string name="settings_radio_arc">Energy arc style</string>
+<string name="radio_arc_classic">Classic · warm-up to peak</string>
+<string name="radio_arc_smooth">Smooth · easy background</string>
+<string name="radio_arc_build">Build · rising all the way</string>
+<string name="radio_arc_roller">Roller coaster · big swings</string>
 <string name="settings_master_sync">Master Sync</string>
 <string name="settings_master_sync_sub">Nudge each mix so it lands on one continuous timeline. Experimental: mix length may shift by up to one beat.</string>
+<string name="settings_master_unified">Unified Beat Clock</string>
+<string name="settings_master_unified_sub">Keep one steady beat grid across all tracks. On: off-tempo songs no longer break the timeline. Off: legacy behavior (A/B test).</string>
 <string name="settings_vu_on">On · live VU meter in player</string>
 <string name="settings_debug_log">Debug Log Panel</string>
 <string name="settings_debug_on">On · may cause lag</string>
@@ -1181,4 +1208,39 @@
     <!-- Cover Flow: no albums match the search query -->
     <string name="cover_flow_no_results">No matching albums</string>
 
+
+    <!-- [V9.62] Tape Deck theme -->
+    <string name="tape_title">Tape Deck</string>
+    <string name="tape_on">Tape mode · Filter on</string>
+    <string name="tape_off">Direct · Filter off</string>
+    <string name="tape_presets">Tape Formulation</string>
+    <string name="tape_presets_sub">TAPE FORMULATION // warm low-pass &amp; mechanical texture</string>
+    <string name="tape_filter_sat">Low-pass &amp; Tape Saturation</string>
+    <string name="tape_lpf">Low-pass Cutoff</string>
+    <string name="tape_noise">Tape Hiss</string>
+    <string name="tape_wow">Wow &amp; Flutter</string>
+    <string name="tape_sat">Magnetic Saturation</string>
+    <string name="tape_save_custom">Save Custom</string>
+    <string name="tape_not_playing">Not playing</string>
+    <string name="tape_theme">Body Theme</string>
+    <string name="tape_filter_on">Turn On Filter</string>
+    <string name="tape_filter_off">Turn Off Filter</string>
+    <string name="tape_type_ferric">Ferric (Type I)</string>
+    <string name="tape_type_chrome">Chrome (Type II)</string>
+    <string name="tape_type_metal">Metal (Type IV)</string>
+    <string name="tape_insert_cover">Insert Cover</string>
+    <string name="songlist_lenient_hint">Scanning stuck? Tap to enable-compatible mode &amp; rescan</string>
+    <string name="settings_lenient_scan">Lenient scan mode</string>
+    <string name="settings_lenient_scan_desc">For Xiaomi/OEM ROMs that show 0 songs or stuck scanning. Reads duration via content URI and keeps songs with unknown length.</string>
+    <string name="settings_full_disk_scan_hint">If MediaStore is empty or broken, scan the file system directly (needs All Files Access).</string>
+    <string name="settings_full_disk_scan">Deep scan</string>
+    <string name="settings_full_disk_scan_need_permission">Grant "All Files Access" in system settings first, then tap Deep scan again.</string>
+    <string name="settings_full_disk_scanning">Deep scanning the file system, please wait...</string>
+    <string name="settings_full_disk_scanning_short">Scanning...</string>
+    <string name="settings_full_disk_scan_done">Deep scan complete: %1$d songs found</string>
+    <string name="settings_full_disk_scan_failed">Deep scan failed</string>
+    <string name="settings_scan_log">Scan diagnostics</string>
+    <string name="settings_scan_log_desc">View or copy scan logs to debug missing songs (no adb needed)</string>
+    <string name="settings_scan_log_empty">No scan log yet. Run a scan first.</string>
+    <string name="settings_scan_log_copied">Scan log copied to clipboard</string>
 </resources>

@@ -1,5 +1,5 @@
 package com.sdw.music.player.core.audio.metadata
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 import com.sdw.music.player.core.audio.metadata.WavCoverReader
 
 import android.content.Context
@@ -907,7 +907,9 @@ object CoverArtStore {
     /** Persist [bytes] and return its content URI, or null on failure. */
     fun store(context: Context, key: String, bytes: ByteArray): String? {
         // 【V9.56】拒绝把非图片垃圾写进缓存（畸形 covr 的 free+0x01 填充）。
-        if (!isValidImage(bytes)) return null
+        if (!isValidImage(bytes)) {
+            return null
+        }
         return try {
             // A successful extract supersedes any earlier "no cover" verdict.
             val marker = File(context.filesDir, "$DIR/$key.none")

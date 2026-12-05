@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
@@ -60,9 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sdw.music.player.ui.theme.SDWShapes
 import androidx.compose.ui.unit.sp
-import com.sdw.music.player.LrcParser
+import com.sdw.music.player.core.lyrics.LrcParser
 import com.sdw.music.player.R
-import com.sdw.music.player.LyricLine
+import com.sdw.music.player.core.lyrics.LyricLine
 import com.sdw.music.player.ui.components.LyricViewCompose
 import com.sdw.music.player.ui.components.SheetImmersiveStatusBar
 import com.sdw.music.player.ui.components.ImmersiveSystemBars
@@ -73,8 +74,8 @@ import com.sdw.music.player.ui.components.DefaultCoverImage
 import com.sdw.music.player.ui.components.glassSurface
 import com.sdw.music.player.ui.components.SDWAlertDialog
 import com.sdw.music.player.Song
-import com.sdw.music.player.SongRepository
-import com.sdw.music.player.lyric.LyricRepository
+import com.sdw.music.player.core.data.SongRepository
+import com.sdw.music.player.core.lyrics.LyricRepository
 import com.sdw.music.player.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -483,32 +484,6 @@ fun LyricFullscreenScreen(
             }
         }
 
-        // 手动模式下显示来源选择（底部叠加）
-        if (isManualSource) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 108.dp)  // 上移避开底部切歌按钮
-                    .glassSurface(shape = SDWShapes.Row, accent = accent)
-                    .clickable { showSourceSheet = true }
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = sourceLabel,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        shadow = androidx.compose.ui.graphics.Shadow(
-                            color = Color.Black.copy(alpha = 0.8f),
-                            offset = androidx.compose.ui.geometry.Offset(0f, 1f),
-                            blurRadius = 3f
-                        )
-                    )
-                )
-            }
-        }
         }   // 【V8.428】AnimatedVisibility（顶部操作栏）结束
 
         // === 底部切歌按钮（上一曲/下一曲，小尺寸左右分居，与顶部操作栏风格统一）===
@@ -563,6 +538,51 @@ fun LyricFullscreenScreen(
             )
         }
         }   // 【V8.428】AnimatedVisibility（右）结束
+
+        // === 手动模式：歌词来源选择入口（M3 Expressive FilledTonalButton）===
+        // 【修复】原实现误嵌在顶部操作栏的 Row 里，align(BottomCenter) 在 RowScope 无效，
+        // 导致按钮跑到屏幕左上角并跟着顶栏一起淡出。现作为最外层 Box 的直接子元素，
+        // 用 Alignment.BottomCenter 正确居中，独立跟随 controlsVisible 显隐。
+        if (isManualSource) {
+            val sourceButtonLabel = sourceLabel.ifBlank { stringResource(R.string.lyrics_select_source) }
+            AnimatedVisibility(
+                visible = controlsVisible,
+                enter = fadeIn(tween(220)),
+                exit = fadeOut(tween(220)),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                FilledTonalButton(
+                    onClick = { showSourceSheet = true },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = Color.White.copy(alpha = 0.20f),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = 84.dp)   // 上移避开底部左右切歌按钮
+                ) {
+                    Icon(
+                        Icons.Default.MusicNote,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = sourceButtonLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
     }
 
     // === [2026-10-29] 歌词偏好设置面板 ===
@@ -695,18 +715,25 @@ fun LyricFullscreenScreen(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
             )
             Spacer(Modifier.height(4.dp))
+            // [M3 Expressive] 来源列表项：圆角容器 + 选中态强调色块 + 勾选圆点，
+            // 每项整行可点，选中态用 accent 容器色而非裸文字变色，层级更清晰。
             for ((id, name) in availableSources) {
                 val isSel = selectedSource == id
                 Surface(
-                    color = if (isSel) accent.copy(alpha = 0.18f) else Color.Transparent,
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        selectedSource = id
-                        showSourceSheet = false
-                    }
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (isSel) accent.copy(alpha = 0.20f)
+                            else Color.White.copy(alpha = 0.06f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
+                        .clickable {
+                            selectedSource = id
+                            showSourceSheet = false
+                        }
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         Text(
                             text = name,
@@ -715,8 +742,22 @@ fun LyricFullscreenScreen(
                             fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal
                         )
                         Spacer(Modifier.weight(1f))
-                        if (isSel)
-                            Text("\u2713", color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        if (isSel) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(accent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "\u2713",
+                                    color = if (accent.luminance() > 0.5f) Color(0xFF101114) else Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
             }

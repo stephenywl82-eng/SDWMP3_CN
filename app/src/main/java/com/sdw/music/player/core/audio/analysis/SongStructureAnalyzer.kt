@@ -1,5 +1,5 @@
 package com.sdw.music.player.core.audio.analysis
-import com.sdw.music.player.BpmKeyCache
+import com.sdw.music.player.core.audio.analysis.BpmKeyCache
 import com.sdw.music.player.core.audio.analysis.MediaProbe
 import com.sdw.music.player.core.audio.analysis.SongStructureAnalyzer
 import com.sdw.music.player.core.audio.playback.WaveformCache
@@ -442,7 +442,7 @@ object SongStructureAnalyzer {
         bpmF: Float = 0f,
         dropMsHint: Int = -1,
         snapToGrid: Boolean = true
-    ): List<com.sdw.music.player.BpmKeyCache.SectionBoundary> {
+    ): List<com.sdw.music.player.core.audio.analysis.BpmKeyCache.SectionBoundary> {
         if (env == null || env.size < 64 || durationMs <= 0) return emptyList()
         val e = smooth(env)
         val sorted = e.copyOf().apply { sort() }
@@ -525,20 +525,20 @@ object SongStructureAnalyzer {
             for (j in sa..eb) { s += cs[j]; c++ }
             segMeans.add(if (c > 0) s / c else 0f)
         }
-        val out = ArrayList<com.sdw.music.player.BpmKeyCache.SectionBoundary>()
+        val out = ArrayList<com.sdw.music.player.core.audio.analysis.BpmKeyCache.SectionBoundary>()
         for (k in boundsMs.indices) {
             val sMs = boundsMs[k].toInt()
             val eMs = if (k + 1 < boundsMs.size) boundsMs[k + 1].toInt() else durationMs.toInt()
             val mean = segMeans[k]
             val kind = when {
-                k == 0 && mean <= lowThr -> com.sdw.music.player.BpmKeyCache.SectionBoundary.INTRO
-                k == boundsMs.lastIndex && mean <= lowThr -> com.sdw.music.player.BpmKeyCache.SectionBoundary.OUTRO
-                mean >= highThr -> com.sdw.music.player.BpmKeyCache.SectionBoundary.CHORUS
+                k == 0 && mean <= lowThr -> com.sdw.music.player.core.audio.analysis.BpmKeyCache.SectionBoundary.INTRO
+                k == boundsMs.lastIndex && mean <= lowThr -> com.sdw.music.player.core.audio.analysis.BpmKeyCache.SectionBoundary.OUTRO
+                mean >= highThr -> com.sdw.music.player.core.audio.analysis.BpmKeyCache.SectionBoundary.CHORUS
                 dropMsHint > 0 && sMs <= dropMsHint && dropMsHint < eMs ->
-                    com.sdw.music.player.BpmKeyCache.SectionBoundary.DROP
-                else -> com.sdw.music.player.BpmKeyCache.SectionBoundary.VERSE
+                    com.sdw.music.player.core.audio.analysis.BpmKeyCache.SectionBoundary.DROP
+                else -> com.sdw.music.player.core.audio.analysis.BpmKeyCache.SectionBoundary.VERSE
             }
-            out.add(com.sdw.music.player.BpmKeyCache.SectionBoundary(sMs, eMs, kind))
+            out.add(com.sdw.music.player.core.audio.analysis.BpmKeyCache.SectionBoundary(sMs, eMs, kind))
         }
         Log.i(TAG, "sectionBounds: dur=$durationMs bpm=$bpmF -> ${out.size} 段 " +
             out.joinToString { "${it.startMs}/${it.endMs}(${it.kind})" })

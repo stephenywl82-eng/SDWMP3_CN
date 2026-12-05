@@ -4,7 +4,7 @@ import com.sdw.music.player.core.audio.analysis.BpmScanner
 
 import android.content.Context
 import android.util.Log
-import com.sdw.music.player.BpmKeyCache
+import com.sdw.music.player.core.audio.analysis.BpmKeyCache
 import com.sdw.music.player.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope

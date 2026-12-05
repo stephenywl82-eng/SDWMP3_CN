@@ -1,4 +1,4 @@
-﻿package com.sdw.music.player
+﻿package com.sdw.music.player.core.lyrics
 
 /**
  * LRCLIB API LyricsSearch结果数据模型

@@ -1,6 +1,6 @@
 package com.sdw.music.player.core.audio.metadata
 import com.sdw.music.player.Song
-import com.sdw.music.player.SongCache
+import com.sdw.music.player.core.library.SongCache
 import com.sdw.music.player.core.audio.dsp.LoudnessCache
 import com.sdw.music.player.core.audio.dsp.LoudnessTags
 import com.sdw.music.player.core.audio.metadata.TagGainCache

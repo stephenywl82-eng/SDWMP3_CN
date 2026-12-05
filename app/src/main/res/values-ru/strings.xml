@@ -134,6 +134,8 @@
     <string name="settings_crossfade_hint">Применяется к автоматическому и ручному DJ-переходу</string>
     <string name="settings_master_sync">Главная синхронизация</string>
     <string name="settings_master_sync_sub">Сдвигает каждый микс так, чтобы он попадал на единую временную шкалу. Экспериментально: длительность микса может измениться до одного бита.</string>
+    <string name="settings_master_unified">Единый тактовый счётчик</string>
+    <string name="settings_master_unified_sub">Одна стабильная сетка тактов для всех треков. Вкл.: композиции с чужим темпом больше не разрывают шкалу. Выкл.: старое поведение (сравнение A/B).</string>
     <string name="settings_vu_on">Вкл. · живой VU-индикатор в плеере</string>
     <string name="settings_debug_log">Панель журнала отладки</string>
     <string name="settings_debug_on">Вкл. · может вызывать задержки</string>
@@ -1130,4 +1132,35 @@
     <string name="keep_screen_on_playback_on">Экран плеера и полноэкранных текстов не гаснет</string>
     <string name="keep_screen_on_playback_off">Гаснет по настройкам системы при простое</string>
     <string name="cover_flow_no_results">Нет подходящих альбомов</string>
+
+    <!-- [V9.62] Tape Deck theme -->
+    <string name="tape_title">Tape Deck</string>
+    <string name="tape_on">Tape mode · Filter on</string>
+    <string name="tape_off">Direct · Filter off</string>
+    <string name="tape_presets">Tape Formulation</string>
+    <string name="tape_presets_sub">TAPE FORMULATION // warm low-pass &amp; mechanical texture</string>
+    <string name="tape_filter_sat">Low-pass &amp; Tape Saturation</string>
+    <string name="tape_lpf">Low-pass Cutoff</string>
+    <string name="tape_noise">Tape Hiss</string>
+    <string name="tape_wow">Wow &amp; Flutter</string>
+    <string name="tape_sat">Magnetic Saturation</string>
+    <string name="tape_save_custom">Save Custom</string>
+    <string name="tape_not_playing">Not playing</string>
+    <string name="tape_theme">Body Theme</string>
+    <string name="tape_filter_on">Turn On Filter</string>
+    <string name="tape_filter_off">Turn Off Filter</string>
+    <string name="tape_type_ferric">Ferric (Type I)</string>
+    <string name="tape_type_chrome">Chrome (Type II)</string>
+    <string name="tape_type_metal">Metal (Type IV)</string>
+    <string name="tape_insert_cover">Insert Cover</string>
+    <string name="songlist_lenient_hint">Сканирование зависло? Нажмите для включения совместимого режима и повторного сканирования</string>
+    <string name="settings_lenient_scan">Мягкий режим сканирования</string>
+    <string name="settings_lenient_scan_desc">Для прошивок Xiaomi/OEM, где песни не отображаются или сканирование зависает. Читает длительность через content URI и сохраняет песни без длительности.</string>
+    <string name="settings_full_disk_scan_hint">Если MediaStore пуст или повреждён, сканировать файловую систему напрямую (нужен «Доступ ко всем файлам»).</string>
+    <string name="settings_full_disk_scan">Глубокое сканирование</string>
+    <string name="settings_full_disk_scan_need_permission">Сначала разрешите «Доступ ко всем файлам» в настройках системы, затем нажмите «Глубокое сканирование».</string>
+    <string name="settings_full_disk_scanning">Глубокое сканирование файловой системы, подождите...</string>
+    <string name="settings_full_disk_scanning_short">Сканирование...</string>
+    <string name="settings_full_disk_scan_done">Глубокое сканирование завершено: найдено %1$d песен</string>
+    <string name="settings_full_disk_scan_failed">Ошибка глубокого сканирования</string>
 </resources>

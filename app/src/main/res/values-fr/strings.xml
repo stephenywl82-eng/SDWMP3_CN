@@ -602,4 +602,35 @@
 <string name="pv_mode_wave">Forme d\'onde</string>
 <string name="pv_mode_both">Les deux</string>
 <string name="pv_mode_none">Aucun</string>
+
+    <!-- [V9.62] Tape Deck theme -->
+    <string name="tape_title">Tape Deck</string>
+    <string name="tape_on">Tape mode · Filter on</string>
+    <string name="tape_off">Direct · Filter off</string>
+    <string name="tape_presets">Tape Formulation</string>
+    <string name="tape_presets_sub">TAPE FORMULATION // warm low-pass &amp; mechanical texture</string>
+    <string name="tape_filter_sat">Low-pass &amp; Tape Saturation</string>
+    <string name="tape_lpf">Low-pass Cutoff</string>
+    <string name="tape_noise">Tape Hiss</string>
+    <string name="tape_wow">Wow &amp; Flutter</string>
+    <string name="tape_sat">Magnetic Saturation</string>
+    <string name="tape_save_custom">Save Custom</string>
+    <string name="tape_not_playing">Not playing</string>
+    <string name="tape_theme">Body Theme</string>
+    <string name="tape_filter_on">Turn On Filter</string>
+    <string name="tape_filter_off">Turn Off Filter</string>
+    <string name="tape_type_ferric">Ferric (Type I)</string>
+    <string name="tape_type_chrome">Chrome (Type II)</string>
+    <string name="tape_type_metal">Metal (Type IV)</string>
+    <string name="tape_insert_cover">Insert Cover</string>
+    <string name="songlist_lenient_hint">Analyse bloquée ? Touchez pour activer le mode compatible et relancer</string>
+    <string name="settings_lenient_scan">Mode d’analyse souple</string>
+    <string name="settings_lenient_scan_desc">Pour les ROM Xiaomi/OEM qui n’affichent aucun titre ou bloquent. Lit la durée via content URI et conserve les titres sans durée.</string>
+    <string name="settings_full_disk_scan_hint">Si MediaStore est vide ou corrompu, analyse directement le système de fichiers (nécessite l’accès à tous les fichiers).</string>
+    <string name="settings_full_disk_scan">Analyse approfondie</string>
+    <string name="settings_full_disk_scan_need_permission">Accordez d’abord « Accès à tous les fichiers » dans les paramètres système, puis relancez l’analyse approfondie.</string>
+    <string name="settings_full_disk_scanning">Analyse approfondie en cours, veuillez patienter...</string>
+    <string name="settings_full_disk_scanning_short">Analyse...</string>
+    <string name="settings_full_disk_scan_done">Analyse terminée : %1$d titres trouvés</string>
+    <string name="settings_full_disk_scan_failed">Échec de l’analyse approfondie</string>
 </resources>

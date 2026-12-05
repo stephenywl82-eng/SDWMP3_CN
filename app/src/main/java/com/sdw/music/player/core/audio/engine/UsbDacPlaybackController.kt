@@ -5,8 +5,8 @@ import com.sdw.music.player.core.audio.engine.UsbDacManager
 import com.sdw.music.player.core.audio.engine.UsbDacPlaybackController
 
 import android.content.Context
-import com.sdw.music.player.utils.CueParser
-import com.sdw.music.player.utils.CueParser.CueTrack
+import com.sdw.music.player.util.CueParser
+import com.sdw.music.player.util.CueParser.CueTrack
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat

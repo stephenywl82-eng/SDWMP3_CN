@@ -1,7 +1,7 @@
 package com.sdw.music.player.core.audio.analysis
 import com.sdw.music.player.core.audio.AudioMetadata
-import com.sdw.music.player.LyricUtils
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.lyrics.LyricUtils
+import com.sdw.music.player.core.data.SongRepository
 import com.sdw.music.player.core.audio.analysis.AudioAnalyzer
 import com.sdw.music.player.core.audio.analysis.MediaProbe
 import com.sdw.music.player.core.audio.metadata.SongSpecReader

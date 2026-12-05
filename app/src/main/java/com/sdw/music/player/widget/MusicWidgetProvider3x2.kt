@@ -10,7 +10,7 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import com.sdw.music.player.MainActivity
 import com.sdw.music.player.R
-import com.sdw.music.player.SongRepository
+import com.sdw.music.player.core.data.SongRepository
 
 /**
  * 3x2 widget provider — always uses the 3x2 layout.

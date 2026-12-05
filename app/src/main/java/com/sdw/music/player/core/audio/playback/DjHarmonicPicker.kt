@@ -1,5 +1,6 @@
 package com.sdw.music.player.core.audio.playback
 
+import com.sdw.music.player.core.audio.analysis.BpmKeyCache
 import com.sdw.music.player.Song
 
 /**
@@ -111,7 +112,7 @@ fun energyDelta(idx: Int, songs: List<Song>, curLufs: Float?): Float? {
 /** 取歌曲 Camelot 调性（优先 BpmKeyCache，回退 Song.key）。 */
 fun camelotKeyOf(idx: Int, songs: List<Song>): String {
     val sp = songs[idx].let { it.filePath.ifEmpty { it.path } }
-    return if (sp.isNotBlank()) com.sdw.music.player.BpmKeyCache.get(sp)?.second?.takeIf { it.isNotBlank() }
+    return if (sp.isNotBlank()) com.sdw.music.player.core.audio.analysis.BpmKeyCache.get(sp)?.second?.takeIf { it.isNotBlank() }
         ?: songs[idx].key else songs[idx].key
 }
 

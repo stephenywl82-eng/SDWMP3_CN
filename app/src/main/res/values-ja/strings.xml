@@ -602,4 +602,35 @@
 <string name="pv_mode_wave">波形</string>
 <string name="pv_mode_both">両方</string>
 <string name="pv_mode_none">なし</string>
+
+    <!-- [V9.62] Tape Deck theme -->
+    <string name="tape_title">Tape Deck</string>
+    <string name="tape_on">Tape mode · Filter on</string>
+    <string name="tape_off">Direct · Filter off</string>
+    <string name="tape_presets">Tape Formulation</string>
+    <string name="tape_presets_sub">TAPE FORMULATION // warm low-pass &amp; mechanical texture</string>
+    <string name="tape_filter_sat">Low-pass &amp; Tape Saturation</string>
+    <string name="tape_lpf">Low-pass Cutoff</string>
+    <string name="tape_noise">Tape Hiss</string>
+    <string name="tape_wow">Wow &amp; Flutter</string>
+    <string name="tape_sat">Magnetic Saturation</string>
+    <string name="tape_save_custom">Save Custom</string>
+    <string name="tape_not_playing">Not playing</string>
+    <string name="tape_theme">Body Theme</string>
+    <string name="tape_filter_on">Turn On Filter</string>
+    <string name="tape_filter_off">Turn Off Filter</string>
+    <string name="tape_type_ferric">Ferric (Type I)</string>
+    <string name="tape_type_chrome">Chrome (Type II)</string>
+    <string name="tape_type_metal">Metal (Type IV)</string>
+    <string name="tape_insert_cover">Insert Cover</string>
+    <string name="songlist_lenient_hint">スキャンが止まりました？タップして互換モードで再スキャン</string>
+    <string name="settings_lenient_scan">柔軟スキャンモード</string>
+    <string name="settings_lenient_scan_desc">曲が表示されない/スキャンが止まる Xiaomi/OEM ROM 向け。contentUri で長さを読み、長さ不明の曲も保持します。</string>
+    <string name="settings_full_disk_scan_hint">MediaStore が空または破損している場合、ファイルシステムを直接スキャンします（「すべてのファイルへのアクセス」が必要）。</string>
+    <string name="settings_full_disk_scan">ディープスキャン</string>
+    <string name="settings_full_disk_scan_need_permission">まずシステム設定で「すべてのファイルへのアクセス」を許可し、もう一度ディープスキャンをタップしてください。</string>
+    <string name="settings_full_disk_scanning">ファイルシステムをディープスキャン中...</string>
+    <string name="settings_full_disk_scanning_short">スキャン中...</string>
+    <string name="settings_full_disk_scan_done">ディープスキャン完了：%1$d 曲見つかりました</string>
+    <string name="settings_full_disk_scan_failed">ディープスキャン失敗</string>
 </resources>

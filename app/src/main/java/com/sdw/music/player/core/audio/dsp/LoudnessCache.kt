@@ -1,5 +1,5 @@
 package com.sdw.music.player.core.audio.dsp
-import com.sdw.music.player.BpmKeyCache
+import com.sdw.music.player.core.audio.analysis.BpmKeyCache
 import com.sdw.music.player.core.audio.dsp.LoudnessCache
 import com.sdw.music.player.core.audio.playback.MusicService
 

@@ -1,4 +1,9 @@
 package com.sdw.music.player.ui.screens
+import com.sdw.music.player.core.audio.analysis.AnalysisProgress
+import com.sdw.music.player.core.audio.analysis.BpmKeyCache
+import com.sdw.music.player.core.data.SongRepository
+import com.sdw.music.player.core.util.CrashHandler
+import com.sdw.music.player.ui.theme.ThemeManager
 import com.sdw.music.player.core.audio.analysis.BpmScanner
 import com.sdw.music.player.core.audio.dsp.LoudnessNormalizer
 import com.sdw.music.player.core.audio.dsp.MasterSyncShadow
@@ -84,8 +89,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.sdw.music.player.core.backup.SettingsBackup
 import com.sdw.music.player.R
-import com.sdw.music.player.AppLanguageManager
-import com.sdw.music.player.WallpaperManager
+import com.sdw.music.player.core.config.AppLanguageManager
+import com.sdw.music.player.ui.theme.WallpaperManager
 // 【V8.219】SfxPackManager import 已随"DJ 音效插件"区块移除
 import com.sdw.music.player.ui.theme.*
 import com.sdw.music.player.ui.components.glassSurface
@@ -115,7 +120,7 @@ private val StatusErrorSoft = Color(0xFFFFB4A2) // 错误详情（崩溃日志�
 // 4) 界面内硬编码文案全部走 stringResource，补齐 9 种语言。
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() -> Unit)? = null, onNavigateToAudioQuality: (() -> Unit)? = null, onNavigateToCoverEmbed: (() -> Unit)? = null, onBpmScanned: () -> Unit = {}) {
+fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() -> Unit)? = null, onNavigateToAudioQuality: (() -> Unit)? = null, onNavigateToCoverEmbed: (() -> Unit)? = null, onBpmScanned: () -> Unit = {}, onFullDiskScan: ((Int) -> Unit) -> Unit = {}) {
     val context = LocalContext.current
     var refreshTrigger by remember { mutableStateOf(0) }
     // 显式声明 () -> Unit：避免 Kotlin 把 { refreshTrigger++ } 推断成 () -> Int
@@ -840,9 +845,9 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                             SDWDivider()
                             // 【V8.264】立即全库分析：手动全速补扫 BPM/调性/段落/响度（Automix 数据基础）。
                             // 自动模式只在熄屏+充电时进行；此开关旁路熄屏门控（播放中仍自动暂停），随时可停。
-                            val analysisRunning by com.sdw.music.player.core.AnalysisProgress.running.collectAsState()
-                            val analysisStale by com.sdw.music.player.core.AnalysisProgress.stale.collectAsState()
-                            val analysisTotal by com.sdw.music.player.core.AnalysisProgress.total.collectAsState()
+                            val analysisRunning by com.sdw.music.player.core.audio.analysis.AnalysisProgress.running.collectAsState()
+                            val analysisStale by com.sdw.music.player.core.audio.analysis.AnalysisProgress.stale.collectAsState()
+                            val analysisTotal by com.sdw.music.player.core.audio.analysis.AnalysisProgress.total.collectAsState()
                             SettingsSwitchItem(
                                 icon = Icons.Default.Memory,
                                 title = stringResource(R.string.settings_full_scan),
@@ -1291,6 +1296,111 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                                 }
                             )
                         }
+                        // 【V12.0 智能电台】一键把当前歌变成一整条无缝 Set。
+                        // 引擎侧惰性规划（SetPlanner），界面只管开关与每轮长度。
+                        if (djModeOn) {
+                            var radioOn by remember(refreshTrigger) {
+                                mutableStateOf(settingsPrefs.getBoolean("radio_mode_enabled", false))
+                            }
+                            SDWDivider()
+                            SettingsSwitchItem(
+                                icon = Icons.Default.AutoAwesome,
+                                title = stringResource(R.string.settings_radio),
+                                subtitle = stringResource(R.string.settings_radio_sub),
+                                checked = radioOn,
+                                inCard = true,
+                                onCheckedChange = { on ->
+                                    radioOn = on
+                                    settingsPrefs.edit().putBoolean("radio_mode_enabled", on).apply()
+                                    // 立刻通知 Service 规划，避免 plan 为空导致保存/进度失效
+                                    com.sdw.music.player.core.audio.playback.MusicService.instance
+                                        ?.setRadioEnabled(on)
+                                    bump()
+                                }
+                            )
+                            if (radioOn) {
+                                SettingsOptionRow(
+                                    title = stringResource(R.string.settings_radio_length),
+                                    options = listOf(30, 60, 120).map { m ->
+                                        m.toString() to stringResource(when (m) {
+                                            30 -> R.string.settings_radio_short
+                                            60 -> R.string.settings_radio_medium
+                                            else -> R.string.settings_radio_long
+                                        })
+                                    },
+                                    selectedKey = settingsPrefs.getInt("radio_duration_min", 60).toString(),
+                                    onSelect = { key ->
+                                        settingsPrefs.edit().putInt("radio_duration_min", key.toIntOrNull() ?: 60).apply()
+                                        bump()
+                                    }
+                                )
+                                // 弧线风格：切换能量走向（经典/平稳/渐进/过山车），即时重规划
+                                SettingsOptionRow(
+                                    title = stringResource(R.string.settings_radio_arc),
+                                    options = listOf(
+                                        "0" to stringResource(R.string.radio_arc_classic),
+                                        "1" to stringResource(R.string.radio_arc_smooth),
+                                        "2" to stringResource(R.string.radio_arc_build),
+                                        "3" to stringResource(R.string.radio_arc_roller)
+                                    ),
+                                    selectedKey = settingsPrefs.getInt("radio_arc_style", 0).coerceIn(0, 3).toString(),
+                                    onSelect = { key ->
+                                        settingsPrefs.edit().putInt("radio_arc_style", key.toIntOrNull()?.coerceIn(0, 3) ?: 0).apply()
+                                        com.sdw.music.player.core.audio.playback.MusicService.instance?.replanRadioForStyle()
+                                        bump()
+                                    }
+                                )
+                                // 【V12.0 P3】种子歌单：限定电台只从某个歌单选曲；-1=全库
+                                com.sdw.music.player.core.library.PlaylistManager.init(context)
+                                val playlists = com.sdw.music.player.core.library.PlaylistManager.getPlaylists()
+                                if (playlists.isNotEmpty()) {
+                                    val seedId = settingsPrefs.getLong("radio_seed_playlist_id", -1L)
+                                    SettingsOptionRow(
+                                        title = stringResource(R.string.settings_radio_seed),
+                                        options = listOf("-1" to stringResource(R.string.settings_radio_seed_all)) +
+                                            playlists.map { it.id.toString() to it.name },
+                                        selectedKey = seedId.toString(),
+                                        onSelect = { key ->
+                                            settingsPrefs.edit().putLong("radio_seed_playlist_id", key.toLongOrNull() ?: -1L).apply()
+                                            // 换种子源 → 丢弃旧 Set 下次重规划
+                                            bump()
+                                        }
+                                    )
+                                }
+                                // 【V12.0 P3】保存当前规划 / 加载已存档 Set
+                                com.sdw.music.player.core.audio.playback.SavedSetLibrary.init(context)
+                                var savedSets by remember(refreshTrigger) {
+                                    mutableStateOf(com.sdw.music.player.core.audio.playback.SavedSetLibrary.list())
+                                }
+                                SettingsActionRow(
+                                    title = stringResource(R.string.settings_radio_save),
+                                    actionLabel = stringResource(R.string.action_save),
+                                    onClick = {
+                                        val ok = com.sdw.music.player.core.audio.playback.MusicService.instance?.saveCurrentSet("") == true
+                                        android.widget.Toast.makeText(context,
+                                            if (ok) R.string.settings_radio_saved else R.string.settings_radio_save_fail,
+                                            android.widget.Toast.LENGTH_SHORT).show()
+                                        savedSets = com.sdw.music.player.core.audio.playback.SavedSetLibrary.list()
+                                    }
+                                )
+                                if (savedSets.isNotEmpty()) {
+                                    SettingsOptionRow(
+                                        title = stringResource(R.string.settings_radio_load),
+                                        options = savedSets.map { s ->
+                                            s.id.toString() to "${s.name}（${s.paths.size}）"
+                                        },
+                                        selectedKey = "",
+                                        onSelect = { key ->
+                                            val ok = com.sdw.music.player.core.audio.playback.MusicService.instance
+                                                ?.loadSavedSet(key.toLongOrNull() ?: -1L) == true
+                                            android.widget.Toast.makeText(context,
+                                                if (ok) R.string.settings_radio_loaded else R.string.settings_radio_save_fail,
+                                                android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
+                                }
+                            }
+                        }
                         // 【P3】Master Sync 真实同步。默认关：关闭时 MasterSyncShadow 仍是纯观测，
                         // 不改任何播放行为；打开后过渡时长会被微调（±1 拍内）以对齐 master 小节线。
                         if (djModeOn) {
@@ -1312,6 +1422,26 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                                     bump()
                                 }
                             )
+                            // 【V11.1 治本A】统一节拍器：整晚一条等长拍时间线，SKIP 曲目不再断层。
+                            // 只在 Master Sync 开启时显示；默认开，关掉可回退旧口径做对比。
+                            if (masterSync) {
+                                var unified by remember(refreshTrigger) {
+                                    mutableStateOf(settingsPrefs.getBoolean("crossfade_master_unified", true))
+                                }
+                                SettingsSwitchItem(
+                                    icon = Icons.Default.Insights,
+                                    title = stringResource(R.string.settings_master_unified),
+                                    subtitle = stringResource(R.string.settings_master_unified_sub),
+                                    checked = unified,
+                                    inCard = true,
+                                    onCheckedChange = { on ->
+                                        unified = on
+                                        settingsPrefs.edit().putBoolean("crossfade_master_unified", on).apply()
+                                        com.sdw.music.player.core.audio.dsp.MasterSyncShadow.unifiedClock = on
+                                        bump()
+                                    }
+                                )
+                            }
                         }
                         // 【V8.250】过渡方式：淡化（交叉）/ 硬切（djay CUT，在对齐点直接切歌）
                         if (djModeOn) {
@@ -1692,6 +1822,24 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                         note = stringResource(R.string.settings_engine_dsp_note),
                         onChange = { v -> MusicService.instance?.applyEngineDspEnabled(v) }
                     ) {
+                        // 【V9.61】磁带滤镜开关（复古磁带机音色：低通/底噪/机械抖晃/磁饱和）
+                        // 用独立 prefs（tape_deck_dsp），onChange 走 TapeDeckManager 下发 native。
+                        SettingsDspSwitchCard(
+                            refreshKey = refreshTrigger, bump = bump,
+                            prefs = context.getSharedPreferences("tape_deck_dsp", android.content.Context.MODE_PRIVATE),
+                            key = "enabled",
+                            defaultValue = false, icon = Icons.Default.Album,
+                            enabled = !dacLockedByPassthrough, nested = true,
+                            title = stringResource(R.string.tape_title),
+                            subtitleOn = stringResource(R.string.tape_on),
+                            subtitleOff = stringResource(R.string.tape_off),
+                            onChange = { v ->
+                                com.sdw.music.player.core.audio.dsp.TapeDeckManager.setEnabled(
+                                    context, v,
+                                    com.sdw.music.player.core.audio.dsp.TapeDeckManager.getParams(context)
+                                )
+                            }
+                        )
                         SettingsDspSwitchCard(
                             refreshKey = refreshTrigger, bump = bump, prefs = settingsPrefs, key = "crossfade_bass_swap",
                             defaultValue = true, icon = Icons.Default.GraphicEq,
@@ -1925,16 +2073,16 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                                 SettingsSwitchItem(
                                     icon = Icons.Default.LightMode,
                                     title = stringResource(R.string.settings_light_mode),
-                                    subtitle = if (com.sdw.music.player.ThemeManager.lightMode.value)
+                                    subtitle = if (com.sdw.music.player.ui.theme.ThemeManager.lightMode.value)
                                         stringResource(R.string.settings_light_mode_on)
                                     else stringResource(R.string.settings_light_mode_off),
-                                    checked = com.sdw.music.player.ThemeManager.lightMode.value,
+                                    checked = com.sdw.music.player.ui.theme.ThemeManager.lightMode.value,
                                     inCard = true,
                                     onCheckedChange = { enabled ->
                                         // [V8.110] 先交扩散中心，再换色板（顺序不能反：换了色板这一帧
                                         // MaterialTheme 已经重组，背景取到的就是新值了）
                                         ThemeFlip.mark(Offset(themeSwitchX, themeSwitchY))
-                                        com.sdw.music.player.ThemeManager.setLightMode(context, enabled)
+                                        com.sdw.music.player.ui.theme.ThemeManager.setLightMode(context, enabled)
                                         bump()
                                     }
                                 )
@@ -1955,14 +2103,14 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                                 SettingsSwitchItem(
                                     icon = Icons.Default.BrightnessAuto,
                                     title = stringResource(R.string.settings_follow_system),
-                                    subtitle = if (com.sdw.music.player.ThemeManager.followSystem.value)
+                                    subtitle = if (com.sdw.music.player.ui.theme.ThemeManager.followSystem.value)
                                         stringResource(R.string.settings_follow_system_on)
                                     else stringResource(R.string.settings_follow_system_off),
-                                    checked = com.sdw.music.player.ThemeManager.followSystem.value,
+                                    checked = com.sdw.music.player.ui.theme.ThemeManager.followSystem.value,
                                     inCard = true,
                                     onCheckedChange = { enabled ->
                                         ThemeFlip.mark(Offset(followSwitchX, followSwitchY))
-                                        com.sdw.music.player.ThemeManager.setFollowSystem(context, enabled)
+                                        com.sdw.music.player.ui.theme.ThemeManager.setFollowSystem(context, enabled)
                                         bump()
                                     }
                                 )
@@ -2188,7 +2336,7 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                         ActivityResultContracts.GetContent()
                     ) { uri ->
                         if (uri != null) {
-                            com.sdw.music.player.WallpaperManager.setWallpaper(context, uri)
+                            com.sdw.music.player.ui.theme.WallpaperManager.setWallpaper(context, uri)
                             bump()
                         }
                     }
@@ -2196,41 +2344,41 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                         SettingsItem(
                             icon = Icons.Default.Wallpaper,
                             title = stringResource(R.string.settings_wallpaper_pick),
-                            subtitle = if (com.sdw.music.player.WallpaperManager.hasWallpaper())
+                            subtitle = if (com.sdw.music.player.ui.theme.WallpaperManager.hasWallpaper())
                                 stringResource(R.string.settings_wallpaper_set)
                             else stringResource(R.string.settings_wallpaper_none),
                             inCard = true,
                             onClick = { imagePicker.launch("image/*") }
                         )
-                        if (com.sdw.music.player.WallpaperManager.hasWallpaper()) {
+                        if (com.sdw.music.player.ui.theme.WallpaperManager.hasWallpaper()) {
                             SDWDivider()
                             // 取色感知开关
                             SettingsSwitchItem(
                                 icon = Icons.Default.Palette,
                                 title = stringResource(R.string.settings_wallpaper_color_aware),
                                 subtitle = stringResource(R.string.settings_wallpaper_color_aware_desc),
-                                checked = com.sdw.music.player.WallpaperManager.colorAwareEnabled.value,
+                                checked = com.sdw.music.player.ui.theme.WallpaperManager.colorAwareEnabled.value,
                                 inCard = true,
                                 onCheckedChange = { enabled ->
-                                    com.sdw.music.player.WallpaperManager.setColorAware(context, enabled)
+                                    com.sdw.music.player.ui.theme.WallpaperManager.setColorAware(context, enabled)
                                     bump()
                                 }
                             )
                             SDWDivider()
                             SettingsSliderRow(
                                 title = stringResource(R.string.settings_wallpaper_blur),
-                                value = com.sdw.music.player.WallpaperManager.blurAmount.value,
+                                value = com.sdw.music.player.ui.theme.WallpaperManager.blurAmount.value,
                                 valueRange = 0f..40f,
-                                valueText = com.sdw.music.player.WallpaperManager.blurAmount.value.toInt().toString(),
-                                onValueChange = { com.sdw.music.player.WallpaperManager.setBlur(context, it) }
+                                valueText = com.sdw.music.player.ui.theme.WallpaperManager.blurAmount.value.toInt().toString(),
+                                onValueChange = { com.sdw.music.player.ui.theme.WallpaperManager.setBlur(context, it) }
                             )
                             SDWDivider()
                             SettingsSliderRow(
                                 title = stringResource(R.string.settings_wallpaper_scrim),
-                                value = com.sdw.music.player.WallpaperManager.scrimAmount.value,
+                                value = com.sdw.music.player.ui.theme.WallpaperManager.scrimAmount.value,
                                 valueRange = 0f..0.85f,
-                                valueText = "${(com.sdw.music.player.WallpaperManager.scrimAmount.value * 100).toInt()}%",
-                                onValueChange = { com.sdw.music.player.WallpaperManager.setScrim(context, it) }
+                                valueText = "${(com.sdw.music.player.ui.theme.WallpaperManager.scrimAmount.value * 100).toInt()}%",
+                                onValueChange = { com.sdw.music.player.ui.theme.WallpaperManager.setScrim(context, it) }
                             )
                             SDWDivider()
                             SettingsItem(
@@ -2239,7 +2387,7 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                                 subtitle = stringResource(R.string.settings_wallpaper_clear_desc),
                                 inCard = true,
                                 onClick = {
-                                    com.sdw.music.player.WallpaperManager.clearWallpaper(context)
+                                    com.sdw.music.player.ui.theme.WallpaperManager.clearWallpaper(context)
                                     bump()
                                 }
                             )
@@ -2405,6 +2553,127 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                     }
                 }
 
+                // [V9.95] 宽松扫描 + 全盘深度扫描（扫不出歌 / 卡在扫描界面时的自救入口）
+                item {
+                    ThemeStagger(index = 2) {
+                        SettingsCard(tone = SectionTone.Tertiary) {
+                            var lenientOn by remember(refreshTrigger) {
+                                mutableStateOf(com.sdw.music.player.core.data.SongRepository.isLenientMode(context.applicationContext))
+                            }
+                            // [V9.97] 全盘扫描中状态：让点击有明确反馈，不再像"没反应"
+                            var fullScanning by remember(refreshTrigger) { mutableStateOf(false) }
+                            SettingsSwitchItem(
+                                icon = Icons.Default.Sync,
+                                title = stringResource(R.string.settings_lenient_scan),
+                                subtitle = stringResource(R.string.settings_lenient_scan_desc),
+                                checked = lenientOn,
+                                inCard = true,
+                                onCheckedChange = { v ->
+                                    lenientOn = v
+                                    com.sdw.music.player.core.data.SongRepository.setLenientMode(context.applicationContext, v)
+                                    bump()
+                                }
+                            )
+                            SDWDivider()
+                            val ctxFull = context
+                            SettingsActionRow(
+                                title = stringResource(
+                                    if (fullScanning) R.string.settings_full_disk_scanning
+                                    else R.string.settings_full_disk_scan_hint
+                                ),
+                                actionLabel = stringResource(
+                                    if (fullScanning) R.string.settings_full_disk_scanning_short
+                                    else R.string.settings_full_disk_scan
+                                ),
+                                enabled = !fullScanning,
+                                onClick = {
+                                    val granted = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
+                                        android.os.Environment.isExternalStorageManager()
+                                    if (!granted) {
+                                        try {
+                                            val intent = android.content.Intent(
+                                                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                                android.net.Uri.parse("package:" + ctxFull.packageName)
+                                            )
+                                            ctxFull.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            android.widget.Toast.makeText(ctxFull, R.string.settings_full_disk_scan_need_permission, android.widget.Toast.LENGTH_LONG).show()
+                                        }
+                                    } else {
+                                        fullScanning = true
+                                        onFullDiskScan { found ->
+                                            fullScanning = false
+                                            val msg = if (found >= 0)
+                                                ctxFull.getString(R.string.settings_full_disk_scan_done, found)
+                                            else
+                                                ctxFull.getString(R.string.settings_full_disk_scan_failed)
+                                            android.widget.Toast.makeText(ctxFull, msg, android.widget.Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // [V9.99] 扫描诊断日志：查看 / 复制 / 清除，反馈者不用抓 logcat 就能贴日志
+                item {
+                    var showScanLog by remember { mutableStateOf(false) }
+                    ThemeStagger(index = 3) {
+                        SettingsCard(tone = SectionTone.Tertiary) {
+                            SettingsItem(
+                                icon = Icons.Default.BugReport,
+                                title = stringResource(R.string.settings_scan_log),
+                                subtitle = stringResource(R.string.settings_scan_log_desc),
+                                inCard = true,
+                                onClick = { showScanLog = true }
+                            )
+                        }
+                    }
+                    if (showScanLog) {
+                        val logCtx = LocalContext.current
+                        val clipboard = LocalClipboardManager.current
+                        val logText = remember(refreshTrigger) {
+                            com.sdw.music.player.core.util.ScanLog.read().ifEmpty {
+                                logCtx.getString(R.string.settings_scan_log_empty)
+                            }
+                        }
+                        SDWAlertDialog(
+                            onDismissRequest = { showScanLog = false },
+                            title = { Text(stringResource(R.string.settings_scan_log)) },
+                            text = {
+                                val scroll = rememberScrollState()
+                                Column(
+                                    modifier = Modifier.heightIn(max = 320.dp).verticalScroll(scroll)
+                                ) {
+                                    Text(
+                                        text = logText,
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    clipboard.setText(AnnotatedString(com.sdw.music.player.core.util.ScanLog.read()))
+                                    android.widget.Toast.makeText(logCtx, R.string.settings_scan_log_copied, android.widget.Toast.LENGTH_SHORT).show()
+                                }) { Text(stringResource(R.string.action_copy)) }
+                            },
+                            dismissButton = {
+                                Row {
+                                    TextButton(onClick = {
+                                        com.sdw.music.player.core.util.ScanLog.clear()
+                                        bump()
+                                    }) { Text(stringResource(R.string.action_clear)) }
+                                    TextButton(onClick = { showScanLog = false }) { Text(stringResource(android.R.string.cancel)) }
+                                }
+                            }
+                        )
+                    }
+                }
+
                 item { ExpressiveGroupHeader(title = stringResource(R.string.settings_section_library), icon = Icons.AutoMirrored.Filled.ViewList, tone = SectionTone.Primary) }
                 item {
                     val ctx = context
@@ -2414,7 +2683,7 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                     // [V8.101] 媒体库修复中状态（与 BPM 扫描分开，避免复用 scanning 导致提示文案串味）
                     var repairing by remember(refreshTrigger) { mutableStateOf(false) }
                     // [V8.102] 「修复媒体库」专属进度（不分阶段时不会再和列表扫描互顶）
-                    val rp by com.sdw.music.player.SongRepository.repairProgress.collectAsState()
+                    val rp by com.sdw.music.player.core.data.SongRepository.repairProgress.collectAsState()
 
                     SettingsCard(tone = SectionTone.Primary) {
                         if (scanning) {
@@ -2446,17 +2715,17 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                                     // 【v8.20】改用 GlobalScope：退出设置界面后扫描继续在后台跑
                                     kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                         val appCtx = ctx.applicationContext
-                                        com.sdw.music.player.BpmKeyCache.init(appCtx)
+                                        com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(appCtx)
                                         // 【v8.19】先刷新 MediaStore 歌曲列表，否则岸听等新目录文件永远不在扫描范围
-                                        com.sdw.music.player.SongRepository.rescanFromMediaStore(appCtx)
-                                        val all = com.sdw.music.player.SongRepository.getSongs()
+                                        com.sdw.music.player.core.data.SongRepository.rescanFromMediaStore(appCtx)
+                                        val all = com.sdw.music.player.core.data.SongRepository.getSongs()
                                         // 【v8.21】默认非强制：跳过已缓存歌曲，扫一半中断下次接着扫
                                         val detected = com.sdw.music.player.core.audio.analysis.BpmScanner.scanLibrary(appCtx, all, forceRescan = false) { done, total, _ ->
                                             // 回调在 IO 线程，直接写 Compose 状态（mutableStateOf 线程安全，自动调度重组）
                                             scanDone = done
                                             scanTotal = total
                                         }
-                                        com.sdw.music.player.SongRepository.applyBpmCache(appCtx)
+                                        com.sdw.music.player.core.data.SongRepository.applyBpmCache(appCtx)
                                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                                             onBpmScanned()
                                             scanning = false
@@ -2483,14 +2752,14 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                                 scanTotal = 0
                                 kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                     val appCtx = ctx.applicationContext
-                                    com.sdw.music.player.BpmKeyCache.init(appCtx)
-                                    com.sdw.music.player.SongRepository.rescanFromMediaStore(appCtx)
-                                    val all = com.sdw.music.player.SongRepository.getSongs()
+                                    com.sdw.music.player.core.audio.analysis.BpmKeyCache.init(appCtx)
+                                    com.sdw.music.player.core.data.SongRepository.rescanFromMediaStore(appCtx)
+                                    val all = com.sdw.music.player.core.data.SongRepository.getSongs()
                                     val detected = com.sdw.music.player.core.audio.analysis.BpmScanner.scanLibrary(appCtx, all, forceRescan = true) { done, total, _ ->
                                         scanDone = done
                                         scanTotal = total
                                     }
-                                    com.sdw.music.player.SongRepository.applyBpmCache(appCtx)
+                                    com.sdw.music.player.core.data.SongRepository.applyBpmCache(appCtx)
                                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                                         onBpmScanned()
                                         scanning = false
@@ -2521,7 +2790,7 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                                 kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                     val appCtx = ctx.applicationContext
                                     val found = try {
-                                        com.sdw.music.player.SongRepository.repairMediaStore(appCtx)
+                                        com.sdw.music.player.core.data.SongRepository.repairMediaStore(appCtx)
                                     } catch (e: Exception) {
                                         android.util.Log.e("SettingsScreen", "repairMediaStore failed", e)
                                         0
@@ -2872,7 +3141,7 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                                      "\n" + logStream.format(if (UsbDacManager.isStreaming()) statusOn else statusOff) +
                                      "\n" + logUnderruns.format(UsbDacManager.getUnderrunCount()) +
                                      // 【崩溃诊断】一次复制把崩溃堆栈也带上，免得用户分两次贴。
-                                     "\n\n=== LAST CRASH ===\n" + com.sdw.music.player.CrashHandler.peekCrashLog(copyCtx)
+                                     "\n\n=== LAST CRASH ===\n" + com.sdw.music.player.core.util.CrashHandler.peekCrashLog(copyCtx)
                                     ).also { clipboardManager.setText(AnnotatedString(it)) }
                                 }) { Text(stringResource(R.string.action_copy), color = MaterialTheme.colorScheme.primary, fontSize = 11.sp) }
                                 TextButton(onClick = { com.sdw.music.player.core.audio.DebugLog.clear(); UsbDacManager.clearNativeDebugLog(); bump() }) {
@@ -2893,7 +3162,7 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                 item {
                     val crashCtx = LocalContext.current
                     val crashLog = remember(refreshTrigger) {
-                        com.sdw.music.player.CrashHandler.peekCrashLog(crashCtx)
+                        com.sdw.music.player.core.util.CrashHandler.peekCrashLog(crashCtx)
                     }
                     if (crashLog.isNotBlank()) {
                         val crashScroll = rememberScrollState()
@@ -2926,7 +3195,7 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                                     Text(stringResource(R.string.action_copy), color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                                 }
                                 TextButton(onClick = {
-                                    com.sdw.music.player.CrashHandler.clearCrashLog(crashCtx)
+                                    com.sdw.music.player.core.util.CrashHandler.clearCrashLog(crashCtx)
                                     bump()
                                 }) {
                                     Text(stringResource(R.string.action_clear), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
@@ -3177,1090 +3446,5 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToAudioDiagnostic: (() 
                 Spacer(Modifier.height(24.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsSectionTitle(
-    title: String,
-    collapsible: Boolean = false,
-    expanded: Boolean = true,
-    itemCount: Int = 0,
-    onToggle: (() -> Unit)? = null
-) {
-    // [V8.115] 分组头统一到主界面语言（V8.83/V8.115）：accent 3dp 竖条 + accent 文字，
-    // 与专辑/歌手列表的分组头、队列当前曲标识同源。
-    // 【V8.311】加折叠能力：设置项已 17 个分区 / 60+ 条目，全展开是一堵墙。
-    // 长分区（条目多）默认折叠并显示条目数，点标题即展开/收起。
-    val rot by animateFloatAsState(if (expanded) 0f else -90f, label = "sectionArrow")
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(start = 16.dp, top = 22.dp, bottom = 8.dp)
-            .then(if (collapsible && onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier)
-            .padding(vertical = 2.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(14.dp)
-                .background(MaterialTheme.colorScheme.primary, SDWShapes.Badge)
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            title,
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-        if (itemCount > 0) {
-            Spacer(Modifier.width(6.dp))
-            Text(
-                itemCount.toString(),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                style = MaterialTheme.typography.labelSmall
-            )
-        }
-        if (collapsible && onToggle != null) {
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                Icons.Default.ExpandMore,
-                contentDescription = if (expanded) stringResource(R.string.settings_collapse) else stringResource(R.string.settings_expand),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                modifier = Modifier.size(18.dp).rotate(rot)
-            )
-        }
-    }
-}
-
-/**
- * 【V8.311】卡内二级分组标题。用于一张卡里塞了多组不同语义条目的情况
- * （典型是「DJ 效果」那张卡：效果总线 / 频段/变速/模板 / 分轨 混在一起），
- * 给每组一个视觉锚点，避免用户在一张长卡里迷失。
- */
-@Composable
-private fun SettingsGroupLabel(text: String) {
-    // 【M3 Expressive · Phase 5】卡内二级分组也带上板块色（读不到就退回中性灰）。
-    val tone = LocalSectionTone.current
-    val onTone = sectionOnContainer(tone)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = 3.dp, height = 12.dp)
-                .background(onTone.copy(alpha = 0.75f), RoundedCornerShape(2.dp))
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text,
-            color = onTone.copy(alpha = 0.92f),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 【M3 Expressive · Phase 5】全站板块「有颜色 + 有父子」体系
-//
-// 之前只有「引擎 DSP」一块是 Hero 主卡 + 内嵌子卡，其余板块还是
-// 「灰标题 + 一块近乎透明的玻璃卡 + 素行」，颜色全无、层级全平。
-// 这里把 DSP 那套推广到全站：
-//   父 —— 板块头：实心容器色（primary / secondary / tertiary 轮换，全部来自动态取色）
-//   子 —— 板块卡：父色调弱化版实心块（仍是看得见的实心色，不是薄纱）
-//   孙 —— 卡内条目：小色块，开关打开时加深一档（与 DSP 子卡同一套语言）
-// ─────────────────────────────────────────────────────────────────────────────
-
-private enum class SectionTone { Primary, Secondary, Tertiary }
-
-/** 子层通过它拿到所属板块的色调，无需每个调用点显式传参。 */
-private val LocalSectionTone = staticCompositionLocalOf { SectionTone.Primary }
-
-/**
- * 【V9.23 设置页去杂乱】全站板块色系统一为 primary 一套。
- *
- * 之前 21 个板块头按 Primary→Secondary→Tertiary 机械轮换，一页里棕/黄绿/青三种容器色
- * 来回撞（真机截图确认：相邻两块就是棕和黄绿），是"设置页杂乱"的第一元凶。
- * M3 Expressive 设置页的正解是克制用色：所有板块头同一主色，层级靠图标 + 标题 + 留白
- * 建立，而不是靠换色。这里保留 tone 参数只是为了将来局部强调，当前一律返回 primary。
- */
-@Composable
-private fun sectionContainerColor(tone: SectionTone): Color =
-    MaterialTheme.colorScheme.primaryContainer
-
-@Composable
-private fun sectionOnContainer(tone: SectionTone): Color =
-    MaterialTheme.colorScheme.onPrimaryContainer
-
-/** 两个颜色按比例混合（用来做"父色调的弱化版"，避免整页三原色对撞）。 */
-private fun blendColor(from: Color, to: Color, t: Float): Color = Color(
-    red = from.red + (to.red - from.red) * t,
-    green = from.green + (to.green - from.green) * t,
-    blue = from.blue + (to.blue - from.blue) * t,
-    alpha = from.alpha + (to.alpha - from.alpha) * t
-)
-
-/** 父：板块主头 —— 实心容器色 + 色调徽标里的图标 + 加粗标题。 */
-@Composable
-private fun ExpressiveGroupHeader(
-    title: String,
-    icon: ImageVector,
-    tone: SectionTone = SectionTone.Primary,
-    subtitle: String? = null
-) {
-    val container = sectionContainerColor(tone)
-    val onContainer = sectionOnContainer(tone)
-    Surface(
-        // 父：上圆下方——像一块"盖"压在下面几张子卡上，父子关系靠形状就能读出来
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp),
-        color = container,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 5.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 图标坐在同色系更深一点的"徽标"里，避免图标直接压在容器色上糊成一团
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = onContainer.copy(alpha = 0.14f),
-                modifier = Modifier.size(42.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = onContainer, modifier = Modifier.size(22.dp))
-                }
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    title,
-                    color = onContainer,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        color = onContainer.copy(alpha = 0.78f),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 孙：卡内条目的小色块底色。
- * 开关打开 → 板块色占比提高（"激活"更浓）；关闭 → 只留一点点色调，退到背景里。
- */
-@Composable
-private fun subRowColor(active: Boolean): Color {
-    val tone = LocalSectionTone.current
-    val base = MaterialTheme.colorScheme.surfaceContainerLow
-    return blendColor(base, sectionContainerColor(tone), if (active) 0.34f else 0.13f)
-}
-
-/** 子：条目外壳形状（卡内条目统一这个圆角，和 DSP 子卡同形）。 */
-private val SubRowShape = RoundedCornerShape(18.dp)
-
-/**
- * V8.164 分组玻璃卡：一组相关条目共用一块玻璃面，组内用发丝线分隔。
- * 之前每个条目各自一小块玻璃 + 一堆 Spacer/Divider，滚动时看起来是"碎片列表"。
- */
-@Composable
-private fun SettingsCard(
-    /** 【Phase 5】所属板块色调：卡面取该色调的弱化版，卡内条目再往下一档。 */
-    tone: SectionTone = SectionTone.Primary,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    // [M3 Expressive · Phase 2] 拉开 Surface 色阶：卡片必须是**看得见的实心色块**
-    // （surfaceContainer），而不是一层几乎透明的薄纱。旧实现只有 glassSurface 的
-    // 0.30/0.15 scrim，卡片和页面底色糊成一片——正是"素雅过头的伪高级"的根源。
-    // 实心色块打底 + 玻璃光泽盖面：既分得清层次，又保留质感。
-    // [Phase 5] 底色从"中性灰"改成"板块主色的弱化版"——整页每个板块都有自己的颜色身份，
-    // 同时明度仍压在父头之下，父子关系靠明度差而不是靠分隔线表达。
-    val wallpaper = WallpaperManager.hasWallpaper()
-    // 【V9.23 去杂乱】壁纸下卡片从 0.52 提到 0.92：真机截图确认 0.52 时背后的封面/M 标志
-    // 大面积透出，文字底脏、像没擦干净的玻璃。0.92 只留一丝壁纸气息，文字清晰、层级干净。
-    val cardTone = blendColor(
-        MaterialTheme.colorScheme.surfaceContainer,
-        sectionContainerColor(tone),
-        0.22f
-    ).copy(alpha = if (wallpaper) 0.92f else 0.96f)
-    CompositionLocalProvider(LocalSectionTone provides tone) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                // 子：比父头再往里缩一点（16 vs 12），圆角更小（20 vs 26）——
-                // 视觉上就"嵌在父头下面"的一格，而不是和父头平起平坐的另一块板。
-                .padding(horizontal = 16.dp, vertical = 3.dp)
-                .background(color = cardTone, shape = RoundedCornerShape(20.dp))
-                .glassSurface(shape = RoundedCornerShape(20.dp), fillBoost = 0f)
-                // 线条已被 Spacer 取代，组内分区靠留白撑开
-                .padding(vertical = 10.dp),
-            content = content
-        )
-    }
-}
-
-/** 卡片内的条目外壳：inCard=true 时只做内缩，外层卡片已经提供玻璃面。 */
-@Composable
-private fun Modifier.settingsShell(inCard: Boolean): Modifier =
-    if (inCard) Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-    else Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 12.dp, vertical = 3.dp)
-        .glassSurface(shape = SDWShapes.Row, fillBoost = 0f)
-
-@Composable
-private fun SettingsItem(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: (() -> Unit)? = null,
-    inCard: Boolean = false
-) {
-    // [V8.115] 设置项统一到主界面玻璃语言：可点击项走弹簧按压，与主界面列表行同形。
-    // [Phase 5] 卡内条目不再是素行：套一层板块色调的小色块（导航项按未激活档着色）。
-    val interaction = remember { MutableInteractionSource() }
-    val rowBg = if (inCard) subRowColor(active = false) else Color.Unspecified
-    Row(
-        modifier = Modifier
-            .settingsShell(inCard)
-            .then(if (inCard) Modifier.background(rowBg, SubRowShape) else Modifier)
-            .then(
-                if (onClick != null)
-                    Modifier.springPress(interaction, pressedScale = 0.975f)
-                        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-                else Modifier
-            )
-            .padding(horizontal = 16.dp, vertical = if (inCard) 10.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-@Composable
-private fun SettingsSwitchItem(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    inCard: Boolean = false,
-    enabled: Boolean = true
-) {
-    val dim = if (enabled) 1f else 0.38f
-    // [Phase 5] 开关行做成小色块：开 → 板块色浓一档（一眼看到"哪些是开着的"），
-    // 关 → 只留一点色调。图标与标题同步上色，和 DSP 子卡同一套视觉语言。
-    val rowBg = if (inCard) subRowColor(active = checked) else Color.Unspecified
-    val rowTint = if (inCard && checked) sectionOnContainer(LocalSectionTone.current)
-    else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        modifier = Modifier
-            .settingsShell(inCard)
-            .then(if (inCard) Modifier.background(rowBg, SubRowShape) else Modifier)
-            .padding(horizontal = 16.dp, vertical = if (inCard) 10.dp else 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, null, tint = rowTint.copy(alpha = dim), modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                color = (if (inCard && checked) sectionOnContainer(LocalSectionTone.current)
-                else MaterialTheme.colorScheme.onBackground).copy(alpha = dim),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (inCard && checked) FontWeight.SemiBold else FontWeight.Normal
-            )
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = dim), style = MaterialTheme.typography.bodySmall)
-        }
-        ExpressiveSwitch(
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = onCheckedChange,
-            // [M3 Expressive · 配色统一] 开态轨道/对勾跟随板块色，与同页 Slider 的 activeTrack/thumb 一致
-            trackOnColor = if (inCard) sectionOnContainer(LocalSectionTone.current)
-            else MaterialTheme.colorScheme.primary,
-            iconOnColor = if (inCard) sectionOnContainer(LocalSectionTone.current)
-            else MaterialTheme.colorScheme.primary
-        )
-    }
-}
-
-/**
- * 【V8.170】响度统一管理：落偏好 + 立刻按当前曲目重算增益并下发，
- * 这样在设置里拨开关/切档位当场就能听到效果，不用等下一首。
- */
-private fun pushNormalization(
-    context: android.content.Context,
-    songPath: String?,
-    cfg: LoudnessNormalizer.Config
-) {
-    LoudnessNormalizer.save(context, cfg)
-    val db = if (songPath.isNullOrBlank()) 0f else LoudnessNormalizer.gainFor(songPath, cfg)
-    MusicService.instance?.applyNormalization(db)
-}
-
-/**
- * V8.164 「SharedPreferences 布尔值 → 开关」一行封装：读写 pref、副标题随状态切换、
- * 刷新界面、可选副作用回调。设置页里十几处重复代码收敛到这里。
- */
-@Composable
-private fun SettingsPrefSwitch(
-    refreshKey: Int,
-    bump: () -> Unit,
-    prefs: android.content.SharedPreferences,
-    key: String,
-    icon: ImageVector,
-    title: String,
-    subtitleOn: String,
-    subtitleOff: String,
-    /**
-     * 固定在标题下方的说明行，不随开关状态切换。
-     * 用于「开了会绕过某层保护」这类必须提前讲清的副作用 —— 只写进 _on/_off 两句里，
-     * 用户永远看不到，当初「开了直通反而更响」就是因为副标题没说清限幅被旁路了。
-     */
-    note: String? = null,
-    defaultValue: Boolean = false,
-    enabled: Boolean = true,
-    onChange: ((Boolean) -> Unit)? = null
-) {
-    var checked by remember(refreshKey) { mutableStateOf(prefs.getBoolean(key, defaultValue)) }
-    Column {
-        SettingsSwitchItem(
-            icon = icon,
-            title = title,
-            subtitle = if (checked) subtitleOn else subtitleOff,
-            checked = checked,
-            inCard = true,
-            enabled = enabled,
-            onCheckedChange = { value ->
-                checked = value
-                prefs.edit().putBoolean(key, value).apply()
-                onChange?.invoke(value)
-                bump()
-            }
-        )
-        if (note != null) {
-            Text(
-                note,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 54.dp, vertical = 4.dp)
-            )
-        }
-    }
-}
-
-/**
- * [M3 Expressive · Phase 4] 创意 DSP 主控卡（Hero Container）。
- *
- * 「引擎 DSP」是整条创意处理链的总闸，和它下面的 6 个子开关不该平起平坐。这里把它做成
- * 一张超大外层卡片：总闸开 → primaryContainer 高亮 + 内层展开子卡片；总闸关 →
- * surfaceContainerHigh 中性色 + 子项折叠收起（机械舱门式展开）。
- */
-@Composable
-private fun SettingsDspMasterCard(
-    refreshKey: Int,
-    bump: () -> Unit,
-    prefs: android.content.SharedPreferences,
-    key: String,
-    icon: ImageVector,
-    title: String,
-    subtitleOn: String,
-    subtitleOff: String,
-    note: String? = null,
-    defaultValue: Boolean = true,
-    enabled: Boolean = true,
-    onChange: ((Boolean) -> Unit)? = null,
-    subItems: @Composable ColumnScope.() -> Unit
-) {
-    var checked by remember(refreshKey) { mutableStateOf(prefs.getBoolean(key, defaultValue)) }
-    // 被原声直通锁住时整组禁用，子项一并收起
-    val expanded = checked && enabled
-    // [M3 Expressive · Hero 主开关] 激活时整卡用 primary 实色 + 白字（onPrimary），
-    // 与全站「带色卡片 + 白字」的 Expressive 规范统一；未激活保持中性 surfaceContainerHigh。
-    val containerColor = if (checked) MaterialTheme.colorScheme.primary
-    else MaterialTheme.colorScheme.surfaceContainerHigh
-    val onContainer = if (checked) MaterialTheme.colorScheme.onPrimary
-    else MaterialTheme.colorScheme.onSurface
-    val contentAlpha = if (enabled) 1f else 0.38f
-
-    Surface(
-        shape = MotoExpressiveShapes.large,
-        color = containerColor,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    icon, null,
-                    tint = onContainer.copy(alpha = contentAlpha),
-                    modifier = Modifier.size(30.dp)
-                )
-                Spacer(Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        color = onContainer.copy(alpha = contentAlpha),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (checked) subtitleOn else subtitleOff,
-                        color = onContainer.copy(alpha = 0.78f * contentAlpha),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                ExpressiveSwitch(
-                    checked = checked,
-                    enabled = enabled,
-                    onCheckedChange = { value ->
-                        checked = value
-                        prefs.edit().putBoolean(key, value).apply()
-                        onChange?.invoke(value)
-                        bump()
-                    }
-                )
-            }
-            if (note != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    note,
-                    color = onContainer.copy(alpha = 0.7f * contentAlpha),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    subItems()
-                }
-            }
-        }
-    }
-}
-
-/**
- * [M3 Expressive · Phase 2] 创意 DSP 大卡片：每个开关独立成一张高反差表面卡。
- * 顶层卡片：激活 → primaryContainer（高对比强调色），未激活 → surfaceVariant（中性灰）。
- * [Phase 4] `nested = true` 时作为主控卡内部的子卡片：圆角收到 20.dp、留白 16.dp，
- * 底色下沉一档（未激活 surfaceContainerLowest / 激活 surfaceContainerHighest），
- * 做出「嵌进主控卡里」的凹陷层次，而不是和父卡抢色。
- */
-@Composable
-private fun SettingsDspSwitchCard(
-    refreshKey: Int,
-    bump: () -> Unit,
-    prefs: android.content.SharedPreferences,
-    key: String,
-    icon: ImageVector,
-    title: String,
-    subtitleOn: String,
-    subtitleOff: String,
-    note: String? = null,
-    defaultValue: Boolean = false,
-    enabled: Boolean = true,
-    nested: Boolean = false,
-    onChange: ((Boolean) -> Unit)? = null
-) {
-    var checked by remember(refreshKey) { mutableStateOf(prefs.getBoolean(key, defaultValue)) }
-    val containerColor = when {
-        !nested && checked -> MaterialTheme.colorScheme.primaryContainer
-        !nested -> MaterialTheme.colorScheme.surfaceVariant
-        // 嵌套子卡：父卡已经很亮，子卡下沉一档，靠明度差而不是色相差区分开关状态
-        checked -> MaterialTheme.colorScheme.surfaceContainerHighest
-        else -> MaterialTheme.colorScheme.surfaceContainerLowest
-    }
-    val onContainer = when {
-        !nested && checked -> MaterialTheme.colorScheme.onPrimaryContainer
-        !nested -> MaterialTheme.colorScheme.onSurfaceVariant
-        checked -> MaterialTheme.colorScheme.onSurface
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val contentAlpha = if (enabled) 1f else 0.38f
-    Surface(
-        shape = if (nested) RoundedCornerShape(20.dp) else MotoExpressiveShapes.large,
-        color = containerColor,
-        modifier = Modifier
-            .fillMaxWidth()
-            // 嵌套时父卡已提供左右留白，子卡只留纵向间距（并比顶层更紧：6 → 4）
-            .padding(horizontal = if (nested) 0.dp else 12.dp, vertical = if (nested) 0.dp else 6.dp)
-    ) {
-        Column(modifier = Modifier.padding(if (nested) 16.dp else 24.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    icon, null,
-                    tint = onContainer.copy(alpha = contentAlpha),
-                    modifier = Modifier.size(if (nested) 24.dp else 28.dp)
-                )
-                Spacer(Modifier.width(if (nested) 14.dp else 16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        color = onContainer.copy(alpha = contentAlpha),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = if (nested) FontWeight.SemiBold else FontWeight.Medium
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (checked) subtitleOn else subtitleOff,
-                        color = onContainer.copy(alpha = 0.75f * contentAlpha),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Spacer(Modifier.width(if (nested) 12.dp else 16.dp))
-                ExpressiveSwitch(
-                    checked = checked,
-                    enabled = enabled,
-                    onCheckedChange = { value ->
-                        checked = value
-                        prefs.edit().putBoolean(key, value).apply()
-                        onChange?.invoke(value)
-                        bump()
-                    }
-                )
-            }
-            if (note != null) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    note,
-                    color = onContainer.copy(alpha = 0.7f * contentAlpha),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-    }
-}
-
-/** V8.164 卡片内的选项组：标题 + 自动换行的 chip 组（窄屏不再挤成一行溢出）。 */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SettingsOptionRow(
-    title: String,
-    options: List<Pair<String, String>>,
-    selectedKey: String,
-    onSelect: (String) -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(
-            title,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelLarge
-        )
-        Spacer(Modifier.height(8.dp))
-        SettingsChipFlow(options, selectedKey, onSelect)
-    }
-}
-
-/**
- * [NeriPlayer 引擎] USB 独占输出画质卡：选项集与 NeriPlayer 的
- * UsbExclusiveQualityContent 一致（采样率/位深/缓冲/不支持格式策略 +
- * 比特完美 + 三项兼容 + 前后台缓冲 + 音量风险阈值 + 设备能力/运行状态）。
- */
-@Composable
-private fun UsbExclusiveQualityCard(bump: () -> Unit) {
-    val context = LocalContext.current
-    var prefs by remember { mutableStateOf(UsbExclusivePrefs.read(context)) }
-
-    fun save(next: com.sdw.music.player.core.audio.engine.UsbExclusivePreferences) {
-        prefs = next
-        UsbExclusivePrefs.write(context, next)
-        bump()
-    }
-
-    // ── 采样率策略 ──
-    SettingsOptionRow(
-        title = stringResource(R.string.settings_usb_ex_rate_policy),
-        options = listOf(
-            "follow_source" to stringResource(R.string.settings_usb_ex_rate_follow),
-            "44100" to "44.1 kHz", "48000" to "48 kHz",
-            "88200" to "88.2 kHz", "96000" to "96 kHz",
-            "176400" to "176.4 kHz", "192000" to "192 kHz",
-            "352800" to "352.8 kHz", "384000" to "384 kHz",
-        ),
-        selectedKey = prefs.sampleRateMode.storageValue,
-        onSelect = { key ->
-            save(prefs.copy(sampleRateMode = UsbExclusiveSampleRateMode.fromStorageValue(key)))
-        }
-    )
-    SettingsNoteRow(stringResource(R.string.settings_usb_ex_rate_follow_desc))
-    SDWDivider()
-
-    // ── 位深策略 ──
-    SettingsOptionRow(
-        title = stringResource(R.string.settings_usb_ex_bits_policy),
-        options = listOf(
-            "auto" to stringResource(R.string.settings_usb_ex_bits_auto),
-            "16" to "16 bit", "24" to "24 bit", "32" to "32 bit",
-        ),
-        selectedKey = prefs.bitDepthMode.storageValue,
-        onSelect = { key ->
-            save(prefs.copy(bitDepthMode = UsbExclusiveBitDepthMode.fromStorageValue(key)))
-        }
-    )
-    SDWDivider()
-
-    // ── 缓冲策略 ──
-    SettingsOptionRow(
-        title = stringResource(R.string.settings_usb_ex_buffer_policy),
-        options = listOf(
-            "low_latency" to stringResource(R.string.settings_usb_ex_buf_low_latency),
-            "balanced" to stringResource(R.string.settings_usb_ex_buf_balanced),
-            "stable" to stringResource(R.string.settings_usb_ex_buf_stable),
-        ),
-        selectedKey = prefs.bufferProfile.storageValue,
-        onSelect = { key ->
-            save(prefs.copy(bufferProfile = UsbExclusiveBufferProfile.fromStorageValue(key)))
-        }
-    )
-    SDWDivider()
-
-    // ── 不支持格式时策略 ──
-    SettingsOptionRow(
-        title = stringResource(R.string.settings_usb_ex_unsupported_policy),
-        options = listOf(
-            "closest_supported" to stringResource(R.string.settings_usb_ex_unsupported_closest),
-            "system_fallback" to stringResource(R.string.settings_usb_ex_unsupported_fallback),
-        ),
-        selectedKey = prefs.unsupportedFormatPolicy.storageValue,
-        onSelect = { key ->
-            save(prefs.copy(unsupportedFormatPolicy = UsbExclusiveUnsupportedFormatPolicy.fromStorageValue(key)))
-        }
-    )
-    SDWDivider()
-
-    // ── 比特完美 ──
-    SettingsPrefSwitch(
-        refreshKey = 0, bump = bump, prefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE),
-        key = UsbExclusivePrefs.KEY_BIT_PERFECT,
-        defaultValue = USB_EX_DEFAULT_BIT_PERFECT, icon = Icons.Default.HighQuality,
-        title = stringResource(R.string.settings_usb_ex_bit_perfect),
-        subtitleOn = stringResource(R.string.settings_usb_ex_bit_perfect_on),
-        subtitleOff = stringResource(R.string.settings_usb_ex_bit_perfect_off),
-        onChange = { enabled ->
-            save(prefs.copy(bitPerfect = enabled))
-            UsbDacManager.neriSession.setBitPerfect(enabled)
-        }
-    )
-    SDWDivider()
-
-    // ── 三项兼容开关 ──
-    SettingsPrefSwitch(
-        refreshKey = 0, bump = bump, prefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE),
-        key = UsbExclusivePrefs.KEY_RATE_COMPAT,
-        defaultValue = USB_EX_DEFAULT_SAMPLE_RATE_COMPATIBILITY, icon = Icons.Default.Sync,
-        title = stringResource(R.string.settings_usb_ex_rate_compat),
-        subtitleOn = stringResource(R.string.settings_usb_ex_rate_compat_on),
-        subtitleOff = stringResource(R.string.settings_usb_ex_rate_compat_off),
-        onChange = { enabled -> save(prefs.copy(sampleRateCompatibilityEnabled = enabled)) }
-    )
-    SDWDivider()
-    SettingsPrefSwitch(
-        refreshKey = 0, bump = bump, prefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE),
-        key = UsbExclusivePrefs.KEY_BITS_COMPAT,
-        defaultValue = USB_EX_DEFAULT_BIT_DEPTH_COMPATIBILITY, icon = Icons.Default.GraphicEq,
-        title = stringResource(R.string.settings_usb_ex_bits_compat),
-        subtitleOn = stringResource(R.string.settings_usb_ex_bits_compat_on),
-        subtitleOff = stringResource(R.string.settings_usb_ex_bits_compat_off),
-        onChange = { enabled -> save(prefs.copy(bitDepthCompatibilityEnabled = enabled)) }
-    )
-    SDWDivider()
-    SettingsPrefSwitch(
-        refreshKey = 0, bump = bump, prefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE),
-        key = UsbExclusivePrefs.KEY_CH_COMPAT,
-        defaultValue = USB_EX_DEFAULT_CHANNEL_COMPATIBILITY, icon = Icons.Default.SurroundSound,
-        title = stringResource(R.string.settings_usb_ex_ch_compat),
-        subtitleOn = stringResource(R.string.settings_usb_ex_ch_compat_on),
-        subtitleOff = stringResource(R.string.settings_usb_ex_ch_compat_off),
-        onChange = { enabled -> save(prefs.copy(channelCompatibilityEnabled = enabled)) }
-    )
-    SDWDivider()
-
-    // ── 前台缓冲 ──
-    var fgBuf by remember { mutableFloatStateOf(prefs.foregroundBufferMs.toFloat()) }
-    SettingsSliderRow(
-        title = stringResource(R.string.settings_usb_ex_fg_buffer),
-        value = fgBuf,
-        valueRange = USB_EX_MIN_FOREGROUND_BUFFER_MS.toFloat()..USB_EX_MAX_FOREGROUND_BUFFER_MS.toFloat(),
-        valueText = stringResource(R.string.settings_usb_ex_ms, normalizeUsbExclusiveForegroundBufferMs(fgBuf.toInt())),
-        onValueChange = { fgBuf = it },
-        onValueChangeFinished = {
-            save(prefs.copy(foregroundBufferMs = normalizeUsbExclusiveForegroundBufferMs(fgBuf.toInt())))
-            UsbDacManager.neriSession.configureBufferDuration(prefs.reservedBufferDurationMs())
-        }
-    )
-    SDWDivider()
-
-    // ── 后台缓冲 ──
-    var bgBuf by remember { mutableFloatStateOf(prefs.backgroundBufferMs.toFloat()) }
-    SettingsSliderRow(
-        title = stringResource(R.string.settings_usb_ex_bg_buffer),
-        value = bgBuf,
-        valueRange = USB_EX_MIN_BACKGROUND_BUFFER_MS.toFloat()..USB_EX_MAX_BACKGROUND_BUFFER_MS.toFloat(),
-        valueText = stringResource(R.string.settings_usb_ex_ms, normalizeUsbExclusiveBackgroundBufferMs(bgBuf.toInt())),
-        onValueChange = { bgBuf = it },
-        onValueChangeFinished = {
-            save(prefs.copy(backgroundBufferMs = normalizeUsbExclusiveBackgroundBufferMs(bgBuf.toInt())))
-            UsbDacManager.neriSession.configureBufferDuration(prefs.reservedBufferDurationMs())
-        }
-    )
-    SDWDivider()
-
-    // ── 高音量风险阈值 ──
-    var riskDb by remember { mutableFloatStateOf(prefs.volumeRiskThresholdDbfs.toFloat()) }
-    SettingsSliderRow(
-        title = stringResource(R.string.settings_usb_ex_volume_risk),
-        value = riskDb,
-        valueRange = USB_EX_MIN_VOLUME_RISK_THRESHOLD_DBFS.toFloat()..USB_EX_MAX_VOLUME_RISK_THRESHOLD_DBFS.toFloat(),
-        valueText = stringResource(R.string.settings_usb_ex_dbfs, normalizeUsbExclusiveVolumeRiskThresholdDbfs(riskDb.toInt())),
-        onValueChange = { riskDb = it },
-        onValueChangeFinished = {
-            save(prefs.copy(volumeRiskThresholdDbfs = normalizeUsbExclusiveVolumeRiskThresholdDbfs(riskDb.toInt())))
-        }
-    )
-    SDWDivider()
-
-    // ── 设备能力 / 运行状态（来自原生 runtimeReport） ──
-    val reportText = remember { UsbDacManager.neriRuntimeReport() }
-    if (reportText.isNotEmpty()) {
-        val fields = remember(reportText) { NeriUsbReport.parseFields(reportText) }
-        SettingsItem(
-            icon = Icons.Default.Usb,
-            title = stringResource(R.string.settings_usb_ex_cap_rates),
-            subtitle = fields["descriptorRates"]?.takeIf { it.isNotBlank() && it != "none" }
-                ?: stringResource(R.string.settings_usb_ex_not_reported)
-        )
-        SDWDivider()
-        SettingsItem(
-            icon = Icons.Default.SurroundSound,
-            title = stringResource(R.string.settings_usb_ex_cap_channels),
-            subtitle = fields["channels"]?.let { stringResource(R.string.settings_usb_ex_ch_value, it) }
-                ?: stringResource(R.string.settings_usb_ex_not_reported)
-        )
-        SDWDivider()
-        SettingsItem(
-            icon = Icons.Default.GraphicEq,
-            title = stringResource(R.string.settings_usb_ex_cap_bits),
-            subtitle = fields["bits"]?.let { stringResource(R.string.settings_usb_ex_bits_value, it) }
-                ?: stringResource(R.string.settings_usb_ex_not_reported)
-        )
-        SDWDivider()
-        SettingsItem(
-            icon = Icons.Default.Info,
-            title = stringResource(R.string.settings_usb_ex_status),
-            subtitle = buildString {
-                append(fields["feedbackMode"] ?: "-")
-                append(" / ")
-                append(fields["feedbackState"] ?: "-")
-                append(" · ppm=")
-                append(fields["feedbackRatePpm"] ?: "-")
-                append(" · fifo=")
-                append(fields["fifoMs"] ?: "-")
-                append("ms · ")
-                append(fields["errorCode"] ?: "-")
-            }
-        )
-    } else {
-        SettingsItem(
-            icon = Icons.Default.Info,
-            title = stringResource(R.string.settings_usb_ex_status),
-            subtitle = stringResource(R.string.settings_usb_ex_no_session)
-        )
-    }
-    SDWDivider()
-
-    // ── 响应设备插入（NeriPlayer "响应 USB_DEVICE_ATTACHED" 开关）──
-    SettingsPrefSwitch(
-        refreshKey = 0, bump = bump, prefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE),
-        key = UsbExclusivePrefs.KEY_RESPOND_ATTACH,
-        defaultValue = USB_EX_DEFAULT_RESPOND_TO_ATTACH, icon = Icons.Default.Usb,
-        title = stringResource(R.string.settings_usb_ex_respond_attach),
-        subtitleOn = stringResource(R.string.settings_usb_ex_respond_attach_on),
-        subtitleOff = stringResource(R.string.settings_usb_ex_respond_attach_off),
-        onChange = { enabled -> save(prefs.copy(respondToAttach = enabled)) }
-    )
-    SDWDivider()
-
-    // ── USB 授权（NeriPlayer 设备卡 "USB 授权" 项）──
-    val dacDevice = UsbDacManager.getDacDevice()
-    val usbPermGranted = dacDevice != null && UsbDacManager.hasUsbPermission()
-    SettingsItem(
-        icon = Icons.Default.VerifiedUser,
-        title = stringResource(R.string.settings_usb_ex_usb_permission),
-        subtitle = when {
-            dacDevice == null -> stringResource(R.string.settings_usb_ex_usb_permission_none)
-            usbPermGranted -> stringResource(R.string.settings_usb_ex_usb_permission_granted)
-            else -> stringResource(R.string.settings_usb_ex_usb_permission_needed)
-        },
-        inCard = true,
-        onClick = {
-            if (dacDevice != null && !usbPermGranted) UsbDacManager.requestUsbPermission(context)
-        }
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SettingsChipGroup(
-    options: List<Pair<String, String>>,
-    selectedKey: String,
-    onSelect: (String) -> Unit,
-    label: String? = null,     // 【V8.281】可选分组标题（同一节里有多组 chip 时用它区分）
-    /** 【V8.318】置灰：当前条件下这组选项不生效（如分轨模式下 DJ 轨级模板被跳过）。
-     *  置灰 + 在下方说明原因，比"可选但静默失效"好得多。 */
-    enabled: Boolean = true,
-    disabledHint: String? = null
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        if (!label.isNullOrEmpty()) {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-        }
-        SettingsChipFlow(options, selectedKey, onSelect, enabled)
-        if (!enabled && !disabledHint.isNullOrEmpty()) {
-            Text(
-                disabledHint!!,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SettingsChipFlow(
-    options: List<Pair<String, String>>,
-    selectedKey: String,
-    onSelect: (String) -> Unit,
-    enabled: Boolean = true
-) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        options.forEach { (optKey, label) ->
-            val selected = optKey == selectedKey
-            FilterChip(
-                selected = selected,
-                enabled = enabled,          // 【V8.318】置灰（分轨模式下模板不生效）
-                onClick = { onSelect(optKey) },
-                label = {
-                    Text(
-                        label,
-                        color = if (!enabled) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                else if (selected) MaterialTheme.colorScheme.onBackground
-                                else MaterialTheme.colorScheme.onSurface,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    // [Phase 5] 选中态改用所属板块的容器色（实心），整页每个板块的 chip 各有其色
-                    selectedContainerColor = sectionContainerColor(LocalSectionTone.current),
-                    selectedLabelColor = sectionOnContainer(LocalSectionTone.current),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    labelColor = MaterialTheme.colorScheme.onSurface
-                ),
-                modifier = Modifier.height(32.dp)
-            )
-        }
-    }
-}
-
-/** V8.164 卡片内的滑块行：标题 + 数值 + 滑块，数值右对齐不再被滑块顶走。 */
-@Composable
-private fun SettingsSliderRow(
-    title: String,
-    value: Float,
-    valueRange: ClosedFloatingPointRange<Float>,
-    valueText: String,
-    onValueChange: (Float) -> Unit,
-    onValueChangeFinished: (() -> Unit)? = null
-) {
-    // [Phase 5] 滑块行也进小色块（按"有值"当激活档，视觉上和开关行同级）
-    val rowBg = subRowColor(active = value != valueRange.start)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .background(rowBg, SubRowShape)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                title,
-                color = MaterialTheme.colorScheme.onBackground,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                valueText,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall
-            )
-        }
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            onValueChangeFinished = onValueChangeFinished,
-            valueRange = valueRange,
-            colors = SliderDefaults.colors(
-                activeTrackColor = sectionOnContainer(LocalSectionTone.current),
-                thumbColor = sectionOnContainer(LocalSectionTone.current),
-                inactiveTrackColor = sectionOnContainer(LocalSectionTone.current).copy(alpha = 0.3f)
-            )
-        )
-    }
-}
-
-/** V8.164 卡片内的「说明 + 右侧按钮」行（强制重扫 / 修复媒体库），可选 extra 放进度条。 */
-@Composable
-private fun SettingsActionRow(
-    title: String,
-    actionLabel: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-    extra: (@Composable ColumnScope.() -> Unit)? = null
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
-            if (extra != null) extra()
-        }
-        Spacer(Modifier.width(8.dp))
-        TextButton(enabled = enabled, onClick = onClick) {
-            Text(actionLabel, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-/**
- * 【V8.195】把备份 JSON 通过系统分享面板发出去（微信 / QQ / 网盘都吃这条路）。
- * 先落到 filesDir 再交 FileProvider —— file_paths.xml 里已经开放 files-path，
- * 所以不需要额外改权限配置，也不用往共享目录写垃圾文件。
- */
-/** 把最近一次失败的提示原样存到 files/，方便直接从设备上取回排障。 */
-private fun recordBackupError(context: android.content.Context, text: String) {
-    try {
-        java.io.File(context.filesDir, "backup_last_error.txt").writeText(text)
-    } catch (e: Exception) {
-        android.util.Log.w("SDW_BackupUI", "record error file failed", e)
-    }
-}
-
-/** 把备份暂存到 App 私有目录（SAF 写不进去时的兜底，也是分享前的落盘点）。 */
-private fun saveJsonToInternal(context: android.content.Context, json: String): java.io.File? {
-    return try {
-        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.CHINA).format(java.util.Date())
-        val file = java.io.File(context.filesDir, "sdwmp3-settings-$stamp.json")
-        file.writeText(json)
-        file
-    } catch (e: Exception) {
-        android.util.Log.e("Settings", "save to internal failed", e)
-        null
-    }
-}
-
-/** 调起系统分享面板，把 file 作为 json 附件发出去。 */
-private fun shareFile(context: android.content.Context, file: java.io.File) {
-    val uri = FileProvider.getUriForFile(context, context.packageName + ".provider", file)
-    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-        type = "application/json"
-        putExtra(android.content.Intent.EXTRA_STREAM, uri)
-        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(
-        android.content.Intent.createChooser(
-            intent,
-            context.getString(R.string.settings_backup_chooser)
-        )
-    )
-}
-
-private fun shareBackupJson(context: android.content.Context, json: String): String {
-    return try {
-        val file = saveJsonToInternal(context, json)
-            ?: return context.getString(R.string.settings_backup_share_tmp_failed)
-        shareFile(context, file)
-        context.getString(R.string.settings_backup_share_ok)
-    } catch (e: Exception) {
-        android.util.Log.e("Settings", "share backup failed", e)
-        context.getString(R.string.settings_backup_share_failed, e.message ?: "")
-    }
-}
-
-/** V8.164 卡片内的小字提示行（DAC 已连接、随机模式说明等）。 */
-@Composable
-private fun SettingsNoteRow(
-    text: String,
-    color: Color = MaterialTheme.colorScheme.onSurfaceVariant
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text, color = color, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
-private fun InfoChip(label: String, value: String, color: Color) {
-    Row(
-        modifier = Modifier.background(color.copy(alpha = 0.12f), SDWShapes.Thumb).padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-        Text(value, color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }
 }

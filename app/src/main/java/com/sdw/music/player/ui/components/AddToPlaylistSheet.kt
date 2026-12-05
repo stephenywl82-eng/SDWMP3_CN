@@ -36,8 +36,8 @@ import com.sdw.music.player.ui.components.DefaultCoverImage
 import com.sdw.music.player.ui.components.glassSurface
 import com.sdw.music.player.R
 import com.sdw.music.player.Song
-import com.sdw.music.player.PlaylistManager
-import com.sdw.music.player.Playlist
+import com.sdw.music.player.core.library.PlaylistManager
+import com.sdw.music.player.core.library.Playlist
 import com.sdw.music.player.core.audio.metadata.SongSpecReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
